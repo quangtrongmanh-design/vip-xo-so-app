@@ -124,36 +124,55 @@ jobs:
           class _XoSoHomePageState extends State<XoSoHomePage> {
             bool hasSearched = false;
             bool isLoading = false;
-            String? errorMessage;
+            String? statusNote;
             bool showBanner = true;
             int currentIndex = 0;
             DateTime selectedDate = DateTime.now();
-            String selectedStation = 'An Giang';
+            late String selectedStation;
 
-            final stations = [
-              'An Giang',
-              'Tây Ninh',
-              'Bình Thuận',
-              'Vĩnh Long',
-              'Cần Thơ',
-              'Sóc Trăng',
-              'Tiền Giang',
-              'Kiên Giang',
-            ];
-
-            final fallbackResults = [
-              {'giai': 'G8', 'so': '0197838', 'tien': '100.000 VNĐ'},
-              {'giai': 'G7', 'so': '1967326', 'tien': '200.000 VNĐ'},
-              {'giai': 'G6', 'so': '2885080', 'tien': '400.000 VNĐ'},
-              {'giai': 'G5', 'so': '1252951', 'tien': '1.000.000 VNĐ'},
-              {'giai': 'G4', 'so': '2382333', 'tien': '3.000.000 VNĐ'},
-              {'giai': 'G3', 'so': '1887886', 'tien': '10.000.000 VNĐ'},
-              {'giai': 'G2', 'so': '1847925', 'tien': '15.000.000 VNĐ'},
-              {'giai': 'G1', 'so': '2215488', 'tien': '30.000.000 VNĐ'},
-              {'giai': 'ĐB', 'so': '30102026', 'tien': '2.000.000.000 VNĐ'},
-            ];
+            final weeklySchedule = {
+              DateTime.monday: ['TP. HCM', 'Đồng Tháp', 'Cà Mau'],
+              DateTime.tuesday: ['Bến Tre', 'Vũng Tàu', 'Bạc Liêu'],
+              DateTime.wednesday: ['Đồng Nai', 'Cần Thơ', 'Sóc Trăng'],
+              DateTime.thursday: ['Tây Ninh', 'An Giang', 'Bình Thuận'],
+              DateTime.friday: ['Vĩnh Long', 'Bình Dương', 'Trà Vinh'],
+              DateTime.saturday: ['TP. HCM', 'Long An', 'Bình Phước', 'Hậu Giang'],
+              DateTime.sunday: ['Tiền Giang', 'Kiên Giang', 'Đà Lạt'],
+            };
 
             var lotteryResults = [];
+
+            @override
+            void initState() {
+              super.initState();
+              final todayStations = _stationsForDate(selectedDate);
+              selectedStation = todayStations.first;
+            }
+
+            List<String> _stationsForDate(DateTime d) {
+              return weeklySchedule[d.weekday] ?? ['An Giang', 'Tây Ninh', 'Bình Thuận'];
+            }
+
+            String _weekdayLabel(DateTime d) {
+              switch (d.weekday) {
+                case DateTime.monday:
+                  return 'Thứ 2';
+                case DateTime.tuesday:
+                  return 'Thứ 3';
+                case DateTime.wednesday:
+                  return 'Thứ 4';
+                case DateTime.thursday:
+                  return 'Thứ 5';
+                case DateTime.friday:
+                  return 'Thứ 6';
+                case DateTime.saturday:
+                  return 'Thứ 7';
+                case DateTime.sunday:
+                  return 'Chủ Nhật';
+                default:
+                  return '';
+              }
+            }
 
             String _formatDateDisplay(DateTime d) {
               final dd = d.day.toString().padLeft(2, '0');
@@ -161,16 +180,19 @@ jobs:
               return '$dd / $mm / ${d.year}';
             }
 
-            String _formatDateSlash(DateTime d) {
+            List<String> _dateCandidates(DateTime d) {
               final dd = d.day.toString().padLeft(2, '0');
               final mm = d.month.toString().padLeft(2, '0');
-              return '$dd/$mm/${d.year}';
-            }
-
-            String _formatDateDash(DateTime d) {
-              final dd = d.day.toString().padLeft(2, '0');
-              final mm = d.month.toString().padLeft(2, '0');
-              return '$dd-$mm-${d.year}';
+              final dayNoPad = d.day.toString();
+              final monthNoPad = d.month.toString();
+              final yy = (d.year % 100).toString().padLeft(2, '0');
+              return [
+                '$dd/$mm/${d.year}',
+                '$dd-$mm-${d.year}',
+                '$dayNoPad/$monthNoPad/${d.year}',
+                '$dayNoPad-$monthNoPad-${d.year}',
+                '$dd/$mm/$yy',
+              ];
             }
 
             String _prizeMoney(String giai) {
@@ -199,20 +221,20 @@ jobs:
             }
 
             String? _detectPrize(String rawLabel) {
-              final s = rawLabel.trim().toLowerCase();
-              if (s.contains('đặc biệt') || s == 'đb' || s == 'db') return 'ĐB';
-              if (s.contains('giải nhất') || s == 'g1' || s == '1') return 'G1';
-              if (s.contains('giải nhì') || s == 'g2' || s == '2') return 'G2';
-              if (s.contains('giải ba') || s == 'g3' || s == '3') return 'G3';
-              if (s.contains('giải tư') || s == 'g4' || s == '4') return 'G4';
-              if (s.contains('giải năm') || s == 'g5' || s == '5') return 'G5';
-              if (s.contains('giải sáu') || s == 'g6' || s == '6') return 'G6';
-              if (s.contains('giải bảy') || s == 'g7' || s == '7') return 'G7';
-              if (s.contains('giải tám') || s == 'g8' || s == '8') return 'G8';
+              final s = rawLabel.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+              if (s.contains('đặc biệt') || s == 'đb' || s == 'db' || s == 'đb.') return 'ĐB';
+              if (s.contains('giải nhất') || s == 'g1' || s == 'g.1' || s == '1') return 'G1';
+              if (s.contains('giải nhì') || s == 'g2' || s == 'g.2' || s == '2') return 'G2';
+              if (s.contains('giải ba') || s == 'g3' || s == 'g.3' || s == '3') return 'G3';
+              if (s.contains('giải tư') || s == 'g4' || s == 'g.4' || s == '4') return 'G4';
+              if (s.contains('giải năm') || s == 'g5' || s == 'g.5' || s == '5') return 'G5';
+              if (s.contains('giải sáu') || s == 'g6' || s == 'g.6' || s == '6') return 'G6';
+              if (s.contains('giải bảy') || s == 'g7' || s == 'g.7' || s == '7') return 'G7';
+              if (s.contains('giải tám') || s == 'g8' || s == 'g.8' || s == '8') return 'G8';
               return null;
             }
 
-            List _extractNumbers(String cellText) {
+            List<String> _extractNumbers(String cellText) {
               return cellText
                   .split(RegExp(r'[\s\-,;|/]+'))
                   .map((token) => token.replaceAll(RegExp(r'[^0-9]'), ''))
@@ -223,16 +245,14 @@ jobs:
             List _parseXsmnHtml(String htmlBody) {
               final doc = html_parser.parse(htmlBody);
               final tables = doc.querySelectorAll('table');
-              final stationLower = selectedStation.toLowerCase();
-              final dateSlash = _formatDateSlash(selectedDate);
-              final dateDash = _formatDateDash(selectedDate);
+              final stationLower = selectedStation.toLowerCase().replaceAll('.', '');
+              final dateKeys = _dateCandidates(selectedDate).map((e) => e.toLowerCase()).toList();
               var bestResult = [];
 
               for (final table in tables) {
                 final textAll = table.text.replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
                 final hasStation = textAll.contains(stationLower);
-                final hasDate = textAll.contains(dateSlash.toLowerCase()) ||
-                    textAll.contains(dateDash.toLowerCase());
+                final hasDate = dateKeys.any((dk) => textAll.contains(dk));
 
                 if (!hasStation && !hasDate) continue;
 
@@ -243,7 +263,8 @@ jobs:
                 for (final tr in rows) {
                   final headerCells = tr.querySelectorAll('th, td');
                   for (int i = 0; i < headerCells.length; i++) {
-                    if (headerCells[i].text.toLowerCase().contains(stationLower)) {
+                    final hText = headerCells[i].text.toLowerCase().replaceAll('.', '');
+                    if (hText.contains(stationLower)) {
                       stationColIndex = i;
                       break;
                     }
@@ -304,7 +325,8 @@ jobs:
               setState(() {
                 hasSearched = true;
                 isLoading = true;
-                errorMessage = null;
+                statusNote = null;
+                lotteryResults = [];
               });
 
               final uri = Uri.parse('https://xosodaiphat.com/xsmn-xo-so-mien-nam.html');
@@ -324,21 +346,25 @@ jobs:
 
                 final parsed = _parseXsmnHtml(response.body);
                 if (parsed.isEmpty) {
-                  throw Exception(
-                    'Chưa khớp bảng cho $selectedStation ngày ${_formatDateSlash(selectedDate)}',
-                  );
+                  setState(() {
+                    isLoading = false;
+                    lotteryResults = [];
+                    statusNote =
+                        'Chưa có kết quả cho đài $selectedStation ngày ${_formatDateDisplay(selectedDate)} (${_weekdayLabel(selectedDate)}) trên trang nguồn.';
+                  });
+                  return;
                 }
 
                 setState(() {
                   lotteryResults = parsed;
                   isLoading = false;
+                  statusNote = 'Đã trích xuất trực tiếp từ xosodaiphat.com';
                 });
               } catch (e) {
                 setState(() {
                   isLoading = false;
-                  lotteryResults = fallbackResults;
-                  errorMessage =
-                      'Chưa lấy được bảng live ($e) — đang hiển thị bảng tạm để anh đối chiếu.';
+                  lotteryResults = [];
+                  statusNote = 'Không tải được dữ liệu trực tiếp: $e';
                 });
               }
             }
@@ -351,43 +377,73 @@ jobs:
                 lastDate: DateTime(2030, 12, 31),
               );
               if (picked != null) {
+                final validStations = _stationsForDate(picked);
                 setState(() {
                   selectedDate = picked;
+                  if (!validStations.contains(selectedStation)) {
+                    selectedStation = validStations.first;
+                  }
+                  hasSearched = false;
+                  statusNote = null;
+                  lotteryResults = [];
                 });
               }
             }
 
             void _pickStation() {
+              final dayStations = _stationsForDate(selectedDate);
               showModalBottomSheet(
                 context: context,
                 backgroundColor: const Color(0xFF13323B),
                 builder: (ctx) {
                   return SafeArea(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: stations.length,
-                      itemBuilder: (context, index) {
-                        final name = stations[index];
-                        final active = name == selectedStation;
-                        return ListTile(
-                          title: Text(
-                            name,
-                            style: TextStyle(
-                              color: active ? const Color(0xFFFFD700) : Colors.white,
-                              fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            'Đài quay ${_weekdayLabel(selectedDate)} (${_formatDateDisplay(selectedDate)})',
+                            style: const TextStyle(
+                              color: Color(0xFFFFD700),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
                             ),
                           ),
-                          trailing: active
-                              ? const Icon(Icons.check, color: Color(0xFFFFD700))
-                              : null,
-                          onTap: () {
-                            setState(() {
-                              selectedStation = name;
-                            });
-                            Navigator.pop(context);
-                          },
-                        );
-                      },
+                        ),
+                        const Divider(color: Colors.white12, height: 1),
+                        Flexible(
+                          child: ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: dayStations.length,
+                            itemBuilder: (context, index) {
+                              final name = dayStations[index];
+                              final active = name == selectedStation;
+                              return ListTile(
+                                title: Text(
+                                  name,
+                                  style: TextStyle(
+                                    color: active ? const Color(0xFFFFD700) : Colors.white,
+                                    fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                                  ),
+                                ),
+                                trailing: active
+                                    ? const Icon(Icons.check, color: Color(0xFFFFD700))
+                                    : null,
+                                onTap: () {
+                                  setState(() {
+                                    selectedStation = name;
+                                    hasSearched = false;
+                                    statusNote = null;
+                                    lotteryResults = [];
+                                  });
+                                  Navigator.pop(context);
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 },
@@ -431,7 +487,7 @@ jobs:
                                       ),
                                     ),
                                     Text(
-                                      'v5.4 Pro • xosodaiphat XSMN',
+                                      'v5.5 Pro • Lịch chuẩn XSMN',
                                       style: TextStyle(color: Colors.white60, fontSize: 10),
                                     ),
                                   ],
@@ -445,7 +501,14 @@ jobs:
                                   child: const Icon(Icons.refresh, color: Colors.white70, size: 20),
                                 ),
                                 const SizedBox(width: 16),
-                                const Icon(Icons.settings, color: Colors.white70, size: 20),
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      currentIndex = 2;
+                                    });
+                                  },
+                                  child: const Icon(Icons.settings, color: Colors.white70, size: 20),
+                                ),
                               ],
                             ),
                           ],
@@ -503,211 +566,7 @@ jobs:
                             ],
                           ),
                         ),
-                      Container(
-                        margin: const EdgeInsets.all(12),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF183B46),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.white12),
-                        ),
-                        child: Column(
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text('Ngày', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                                      const SizedBox(height: 4),
-                                      InkWell(
-                                        onTap: _pickDate,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Text(
-                                                _formatDateDisplay(selectedDate),
-                                                style: const TextStyle(color: Colors.black87, fontSize: 13),
-                                              ),
-                                              const Icon(Icons.calendar_today, size: 16, color: Colors.grey),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text('Đài', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                                      const SizedBox(height: 4),
-                                      InkWell(
-                                        onTap: _pickStation,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Text(
-                                                selectedStation,
-                                                style: const TextStyle(
-                                                  color: Colors.black87,
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                              const Icon(Icons.arrow_drop_down, color: Colors.grey),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF1976D2),
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                                ),
-                                onPressed: isLoading ? null : _fetchLotteryResults,
-                                child: Text(
-                                  isLoading ? 'ĐANG TẢI...' : 'DÒ NGAY',
-                                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 1),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: !hasSearched
-                              ? Center(
-                                  child: Container(
-                                    padding: const EdgeInsets.all(20),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF163742),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: const Color(0xFFD4AF37), width: 1.5),
-                                    ),
-                                    child: const Text(
-                                      'CHỌN NGÀY VÀ ĐÀI RỒI BẤM "DÒ NGAY"\nĐỂ TẢI KẾT QUẢ TỪ XOSODAIPHAT...',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: Color(0xFFFFD700),
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        height: 1.5,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              : isLoading
-                                  ? const Center(
-                                      child: CircularProgressIndicator(color: Color(0xFFFFD700)),
-                                    )
-                                  : SingleChildScrollView(
-                                      child: Column(
-                                        children: [
-                                          Container(
-                                            width: double.infinity,
-                                            padding: const EdgeInsets.symmetric(vertical: 8),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFE0E0E0),
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: const Color(0xFFD4AF37)),
-                                            ),
-                                            child: Text(
-                                              'KẾT QUẢ ĐÃ CÔNG BỐ\n(${selectedStation.toUpperCase()} • ${_formatDateDisplay(selectedDate)})',
-                                              textAlign: TextAlign.center,
-                                              style: const TextStyle(
-                                                color: Color(0xFF8B0000),
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ),
-                                          if (errorMessage != null) ...[
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              errorMessage!,
-                                              textAlign: TextAlign.center,
-                                              style: const TextStyle(color: Color(0xFFFFCC80), fontSize: 11),
-                                            ),
-                                          ],
-                                          const SizedBox(height: 8),
-                                          Table(
-                                            border: TableBorder.all(color: Colors.white24),
-                                            columnWidths: const {
-                                              0: FlexColumnWidth(1.2),
-                                              1: FlexColumnWidth(2.5),
-                                              2: FlexColumnWidth(2.8),
-                                            },
-                                            children: [
-                                              TableRow(
-                                                decoration: const BoxDecoration(color: Color(0xFF13323B)),
-                                                children: const [
-                                                  Padding(padding: EdgeInsets.all(8), child: Text('Giải', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
-                                                  Padding(padding: EdgeInsets.all(8), child: Text('Kết quả', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
-                                                  Padding(padding: EdgeInsets.all(8), child: Text('Trị giá', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
-                                                ],
-                                              ),
-                                              for (var item in lotteryResults)
-                                                TableRow(
-                                                  decoration: BoxDecoration(
-                                                    color: item['giai'] == 'ĐB' ? const Color(0xFF2A2000) : const Color(0xFF163742),
-                                                  ),
-                                                  children: [
-                                                    Padding(
-                                                      padding: const EdgeInsets.all(8),
-                                                      child: Text(item['giai']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-                                                    ),
-                                                    Padding(
-                                                      padding: const EdgeInsets.all(8),
-                                                      child: Text(
-                                                        item['so']!,
-                                                        style: TextStyle(
-                                                          color: item['giai'] == 'ĐB' ? const Color(0xFFFF5252) : const Color(0xFFFFD700),
-                                                          fontWeight: FontWeight.bold,
-                                                          fontSize: item['giai'] == 'ĐB' ? 15 : 13,
-                                                        ),
-                                                        textAlign: TextAlign.center,
-                                                      ),
-                                                    ),
-                                                    Padding(
-                                                      padding: const EdgeInsets.all(8),
-                                                      child: Text(item['tien']!, style: const TextStyle(color: Colors.white70, fontSize: 11), textAlign: TextAlign.center),
-                                                    ),
-                                                  ],
-                                                ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                        ),
-                      ),
+                      Expanded(child: _buildCurrentTab()),
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         color: const Color(0xFF0C1D23),
@@ -723,6 +582,363 @@ jobs:
                     ],
                   ),
                 ),
+              );
+            }
+
+            Widget _buildCurrentTab() {
+              if (currentIndex == 1) {
+                return _buildLiveWebTab();
+              }
+              if (currentIndex == 2) {
+                return _buildScheduleTab();
+              }
+              return _buildLookupTab();
+            }
+
+            Widget _buildLookupTab() {
+              return Column(
+                children: [
+                  Container(
+                    margin: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF183B46),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Ngày (${_weekdayLabel(selectedDate)})',
+                                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  InkWell(
+                                    onTap: _pickDate,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            _formatDateDisplay(selectedDate),
+                                            style: const TextStyle(color: Colors.black87, fontSize: 13),
+                                          ),
+                                          const Icon(Icons.calendar_today, size: 16, color: Colors.grey),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Đài theo lịch', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                                  const SizedBox(height: 4),
+                                  InkWell(
+                                    onTap: _pickStation,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            selectedStation,
+                                            style: const TextStyle(
+                                              color: Colors.black87,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const Icon(Icons.arrow_drop_down, color: Colors.grey),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF1976D2),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                            ),
+                            onPressed: isLoading ? null : _fetchLotteryResults,
+                            child: Text(
+                              isLoading ? 'ĐANG TẢI...' : 'DÒ NGAY',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: !hasSearched
+                          ? Center(
+                              child: Container(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF163742),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFD4AF37), width: 1.5),
+                                ),
+                                child: Text(
+                                  '${_weekdayLabel(selectedDate)} (${_formatDateDisplay(selectedDate)})\nĐài mở thưởng: ${_stationsForDate(selectedDate).join(" • ")}\n\nBấm "DÒ NGAY" để lấy kết quả $selectedStation.',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Color(0xFFFFD700),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : isLoading
+                              ? const Center(
+                                  child: CircularProgressIndicator(color: Color(0xFFFFD700)),
+                                )
+                              : SingleChildScrollView(
+                                  child: Column(
+                                    children: [
+                                      Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.symmetric(vertical: 8),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE0E0E0),
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: const Color(0xFFD4AF37)),
+                                        ),
+                                        child: Text(
+                                          'KẾT QUẢ DÒ SỐ\n(${selectedStation.toUpperCase()} • ${_weekdayLabel(selectedDate)} ${_formatDateDisplay(selectedDate)})',
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            color: Color(0xFF8B0000),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      if (statusNote != null) ...[
+                                        const SizedBox(height: 8),
+                                        Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF163742),
+                                            borderRadius: BorderRadius.circular(6),
+                                            border: Border.all(color: Colors.white12),
+                                          ),
+                                          child: Text(
+                                            statusNote!,
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(color: Color(0xFFFFCC80), fontSize: 12),
+                                          ),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 8),
+                                      if (lotteryResults.isNotEmpty)
+                                        Table(
+                                          border: TableBorder.all(color: Colors.white24),
+                                          columnWidths: const {
+                                            0: FlexColumnWidth(1.2),
+                                            1: FlexColumnWidth(2.5),
+                                            2: FlexColumnWidth(2.8),
+                                          },
+                                          children: [
+                                            TableRow(
+                                              decoration: const BoxDecoration(color: Color(0xFF13323B)),
+                                              children: const [
+                                                Padding(padding: EdgeInsets.all(8), child: Text('Giải', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                                                Padding(padding: EdgeInsets.all(8), child: Text('Kết quả', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                                                Padding(padding: EdgeInsets.all(8), child: Text('Trị giá', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                                              ],
+                                            ),
+                                            for (var item in lotteryResults)
+                                              TableRow(
+                                                decoration: BoxDecoration(
+                                                  color: item['giai'] == 'ĐB' ? const Color(0xFF2A2000) : const Color(0xFF163742),
+                                                ),
+                                                children: [
+                                                  Padding(
+                                                    padding: const EdgeInsets.all(8),
+                                                    child: Text(item['giai']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                                                  ),
+                                                  Padding(
+                                                    padding: const EdgeInsets.all(8),
+                                                    child: Text(
+                                                      item['so']!,
+                                                      style: TextStyle(
+                                                        color: item['giai'] == 'ĐB' ? const Color(0xFFFF5252) : const Color(0xFFFFD700),
+                                                        fontWeight: FontWeight.bold,
+                                                        fontSize: item['giai'] == 'ĐB' ? 15 : 13,
+                                                      ),
+                                                      textAlign: TextAlign.center,
+                                                    ),
+                                                  ),
+                                                  Padding(
+                                                    padding: const EdgeInsets.all(8),
+                                                    child: Text(item['tien']!, style: const TextStyle(color: Colors.white70, fontSize: 11), textAlign: TextAlign.center),
+                                                  ),
+                                                ],
+                                              ),
+                                          ],
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            Widget _buildLiveWebTab() {
+              return Center(
+                child: Container(
+                  margin: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF163742),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFD4AF37)),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'TRỰC TIẾP XSMN',
+                        style: TextStyle(
+                          color: Color(0xFFFFD700),
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Nguồn: xosodaiphat.com/xsmn-xo-so-mien-nam.html',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1976D2),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            currentIndex = 0;
+                          });
+                          _fetchLotteryResults();
+                        },
+                        icon: const Icon(Icons.sync, color: Colors.white),
+                        label: const Text(
+                          'CẬP NHẬT KẾT QUẢ NGAY',
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            Widget _buildScheduleTab() {
+              final days = [
+                DateTime.monday,
+                DateTime.tuesday,
+                DateTime.wednesday,
+                DateTime.thursday,
+                DateTime.friday,
+                DateTime.saturday,
+                DateTime.sunday,
+              ];
+
+              String nameOfDay(int wd) {
+                switch (wd) {
+                  case DateTime.monday:
+                    return 'Thứ 2';
+                  case DateTime.tuesday:
+                    return 'Thứ 3';
+                  case DateTime.wednesday:
+                    return 'Thứ 4';
+                  case DateTime.thursday:
+                    return 'Thứ 5';
+                  case DateTime.friday:
+                    return 'Thứ 6';
+                  case DateTime.saturday:
+                    return 'Thứ 7';
+                  case DateTime.sunday:
+                    return 'Chủ Nhật';
+                  default:
+                    return '';
+                }
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: days.length,
+                itemBuilder: (context, idx) {
+                  final wd = days[idx];
+                  final list = weeklySchedule[wd] ?? [];
+                  return Card(
+                    color: const Color(0xFF163742),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      title: Text(
+                        nameOfDay(wd),
+                        style: const TextStyle(color: Color(0xFFFFD700), fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                        list.join(' • '),
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      trailing: const Icon(Icons.chevron_right, color: Colors.white60),
+                      onTap: () {
+                        setState(() {
+                          selectedStation = list.first;
+                          currentIndex = 0;
+                          hasSearched = false;
+                          statusNote = null;
+                          lotteryResults = [];
+                        });
+                      },
+                    ),
+                  );
+                },
               );
             }
 
