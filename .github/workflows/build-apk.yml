@@ -27,7 +27,7 @@ jobs:
 
       - name: Prepare Project & Code
         run: |
-          rm -rf android lib test
+          rm -rf android lib test pubspec.yaml
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
 
           cat << 'EOF' > pubspec.yaml
