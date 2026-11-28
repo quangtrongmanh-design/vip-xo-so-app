@@ -101,7 +101,7 @@ jobs:
             bool hasSearched = false;
             int currentIndex = 0;
 
-            final List> lotteryResults = [
+            final lotteryResults = [
               {'giai': 'G8', 'so': '0197838', 'tien': '100.000 VNĐ'},
               {'giai': 'G7', 'so': '1967326', 'tien': '200.000 VNĐ'},
               {'giai': 'G6', 'so': '2885080', 'tien': '400.000 VNĐ'},
