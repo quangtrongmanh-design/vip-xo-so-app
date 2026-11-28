@@ -27,8 +27,8 @@ jobs:
 
       - name: Prepare Project & Code
         run: |
+          rm -rf android lib test
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
-          rm -rf test
 
           cat << 'EOF' > android/app/src/main/AndroidManifest.xml
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -63,7 +63,6 @@ jobs:
           </manifest>
           EOF
 
-          rm -rf lib
           mkdir -p lib
           cat << 'EOF' > lib/main.dart
           import 'package:flutter/material.dart';
