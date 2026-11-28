@@ -438,16 +438,16 @@ jobs:
           }
           EOF
 
-      - name: Build Release APK
+      - name: Build Debug APK
         run: |
           flutter pub get
           flutter analyze lib/main.dart --no-fatal-infos
-          flutter build apk --release --no-shrink
-          ls -lh build/app/outputs/flutter-apk/app-release.apk
+          flutter build apk --debug
+          ls -lh build/app/outputs/flutter-apk/app-debug.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vip-xo-so-apk-release
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: vip-xo-so-apk-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
