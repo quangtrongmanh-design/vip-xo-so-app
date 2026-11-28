@@ -141,7 +141,7 @@ jobs:
               'Kiên Giang',
             ];
 
-            final fallbackResults = [
+            final List> fallbackResults = [
               {'giai': 'G8', 'so': '0197838', 'tien': '100.000 VNĐ'},
               {'giai': 'G7', 'so': '1967326', 'tien': '200.000 VNĐ'},
               {'giai': 'G6', 'so': '2885080', 'tien': '400.000 VNĐ'},
@@ -276,7 +276,7 @@ jobs:
                 'ĐB',
               ];
 
-              final result = >[];
+              final List> result = [];
               for (final g in ordered) {
                 final list = foundByPrize[g];
                 if (list != null && list.isNotEmpty) {
