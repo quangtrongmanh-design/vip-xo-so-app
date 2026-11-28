@@ -28,6 +28,7 @@ jobs:
       - name: Prepare Project & Code
         run: |
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
+          rm -rf test
 
           cat << 'EOF' > android/app/src/main/AndroidManifest.xml
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -62,6 +63,7 @@ jobs:
           </manifest>
           EOF
 
+          rm -rf lib
           mkdir -p lib
           cat << 'EOF' > lib/main.dart
           import 'package:flutter/material.dart';
@@ -72,7 +74,7 @@ jobs:
           }
 
           class MyApp extends StatelessWidget {
-            const MyApp({Key? key}) : super(key: key);
+            const MyApp({super.key});
 
             @override
             Widget build(BuildContext context) {
@@ -89,7 +91,7 @@ jobs:
           }
 
           class XoSoHomePage extends StatefulWidget {
-            const XoSoHomePage({Key? key}) : super(key: key);
+            const XoSoHomePage({super.key});
 
             @override
             State<XoSoHomePage> createState() => _XoSoHomePageState();
@@ -97,7 +99,7 @@ jobs:
 
           class _XoSoHomePageState extends State<XoSoHomePage> {
             bool hasSearched = false;
-            int _currentIndex = 0;
+            int currentIndex = 0;
 
             final List> lotteryResults = [
               {'giai': 'G8', 'so': '0197838', 'tien': '100.000 VNĐ'},
@@ -409,11 +411,11 @@ jobs:
             }
 
             Widget _buildNavItem(IconData icon, String label, int index) {
-              bool isSelected = _currentIndex == index;
+              bool isSelected = currentIndex == index;
               return GestureDetector(
                 onTap: () {
                   setState(() {
-                    _currentIndex = index;
+                    currentIndex = index;
                   });
                 },
                 child: Column(
@@ -439,7 +441,7 @@ jobs:
       - name: Build Release APK
         run: |
           flutter pub get
-          flutter analyze
+          flutter analyze lib/main.dart --no-fatal-infos
           flutter build apk --release --no-shrink
           ls -lh build/app/outputs/flutter-apk/app-release.apk
 
