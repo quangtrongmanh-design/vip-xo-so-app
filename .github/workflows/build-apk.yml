@@ -30,6 +30,14 @@ jobs:
           rm -rf android lib test
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
 
+          python3 -c '
+          p = "pubspec.yaml"
+          txt = open(p, encoding="utf-8").read()
+          if "http:" not in txt:
+              txt = txt.replace("  cupertino_icons:", "  http: ^1.2.0\n  html: ^0.15.4\n  cupertino_icons:")
+              open(p, "w", encoding="utf-8").write(txt)
+          '
+
           cat << 'EOF' > android/app/src/main/AndroidManifest.xml
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="com.vip.xoso.vip_xo_so_app">
@@ -66,6 +74,8 @@ jobs:
           mkdir -p lib
           cat << 'EOF' > lib/main.dart
           import 'package:flutter/material.dart';
+          import 'package:http/http.dart' as http;
+          import 'package:html/parser.dart' as html_parser;
 
           void main() {
             WidgetsFlutterBinding.ensureInitialized();
@@ -97,7 +107,9 @@ jobs:
           }
 
           class _XoSoHomePageState extends State<XoSoHomePage> {
-            bool hasSearched = true;
+            bool hasSearched = false;
+            bool isLoading = false;
+            String? errorMessage;
             bool showBanner = true;
             int currentIndex = 0;
             DateTime selectedDate = DateTime(2026, 10, 27);
@@ -114,7 +126,7 @@ jobs:
               'Kiên Giang',
             ];
 
-            final lotteryResults = [
+            final fallbackResults = [
               {'giai': 'G8', 'so': '0197838', 'tien': '100.000 VNĐ'},
               {'giai': 'G7', 'so': '1967326', 'tien': '200.000 VNĐ'},
               {'giai': 'G6', 'so': '2885080', 'tien': '400.000 VNĐ'},
@@ -126,10 +138,189 @@ jobs:
               {'giai': 'ĐB', 'so': '30102026', 'tien': '2.000.000.000 VNĐ'},
             ];
 
-            String _formatDate(DateTime d) {
+            List> lotteryResults = [];
+
+            String _formatDateDisplay(DateTime d) {
               final dd = d.day.toString().padLeft(2, '0');
               final mm = d.month.toString().padLeft(2, '0');
               return '$dd / $mm / ${d.year}';
+            }
+
+            String _formatDateSlash(DateTime d) {
+              final dd = d.day.toString().padLeft(2, '0');
+              final mm = d.month.toString().padLeft(2, '0');
+              return '$dd/$mm/${d.year}';
+            }
+
+            String _formatDateDash(DateTime d) {
+              final dd = d.day.toString().padLeft(2, '0');
+              final mm = d.month.toString().padLeft(2, '0');
+              return '$dd-$mm-${d.year}';
+            }
+
+            String _prizeMoney(String giai) {
+              switch (giai) {
+                case 'G8':
+                  return '100.000 VNĐ';
+                case 'G7':
+                  return '200.000 VNĐ';
+                case 'G6':
+                  return '400.000 VNĐ';
+                case 'G5':
+                  return '1.000.000 VNĐ';
+                case 'G4':
+                  return '3.000.000 VNĐ';
+                case 'G3':
+                  return '10.000.000 VNĐ';
+                case 'G2':
+                  return '15.000.000 VNĐ';
+                case 'G1':
+                  return '30.000.000 VNĐ';
+                case 'ĐB':
+                  return '2.000.000.000 VNĐ';
+                default:
+                  return '';
+              }
+            }
+
+            List> _parseXsmnHtml(String htmlBody) {
+              final doc = html_parser.parse(htmlBody);
+              final tables = doc.querySelectorAll('table');
+              final stationLower = selectedStation.toLowerCase();
+              final dateSlash = _formatDateSlash(selectedDate);
+              final dateDash = _formatDateDash(selectedDate);
+
+              final labels = ['ĐB', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
+              final foundByPrize = <String, List<String>>{};
+
+              for (final table in tables) {
+                final textAll = table.text.replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+                final hasStation = textAll.contains(stationLower);
+                final hasDate = textAll.contains(dateSlash.toLowerCase()) ||
+                    textAll.contains(dateDash.toLowerCase());
+
+                if (!hasStation && !hasDate) continue;
+
+                final rows = table.querySelectorAll('tr');
+                for (final tr in rows) {
+                  final cells = tr
+                      .querySelectorAll('th, td')
+                      .map((c) => c.text.trim())
+                      .where((t) => t.isNotEmpty)
+                      .toList();
+                  if (cells.isEmpty) continue;
+
+                  final first = cells.first.toLowerCase();
+                  String? matchedPrize;
+                  if (first.contains('đặc biệt') || first == 'đb' || first == 'db') {
+                    matchedPrize = 'ĐB';
+                  } else if (first.contains('giải nhất') || first == 'g1' || first == '1') {
+                    matchedPrize = 'G1';
+                  } else if (first.contains('giải nhì') || first == 'g2' || first == '2') {
+                    matchedPrize = 'G2';
+                  } else if (first.contains('giải ba') || first == 'g3' || first == '3') {
+                    matchedPrize = 'G3';
+                  } else if (first.contains('giải tư') || first == 'g4' || first == '4') {
+                    matchedPrize = 'G4';
+                  } else if (first.contains('giải năm') || first == 'g5' || first == '5') {
+                    matchedPrize = 'G5';
+                  } else if (first.contains('giải sáu') || first == 'g6' || first == '6') {
+                    matchedPrize = 'G6';
+                  } else if (first.contains('giải bảy') || first == 'g7' || first == '7') {
+                    matchedPrize = 'G7';
+                  } else if (first.contains('giải tám') || first == 'g8' || first == '8') {
+                    matchedPrize = 'G8';
+                  }
+
+                  if (matchedPrize != null) {
+                    final nums = cells
+                        .skip(1)
+                        .expand((s) => s.split(RegExp(r'[\s\-,;]+')))
+                        .map((token) => token.replaceAll(RegExp(r'[^0-9]'), ''))
+                        .where((digits) => digits.length >= 2)
+                        .toList();
+                    if (nums.isNotEmpty) {
+                      foundByPrize[matchedPrize] = [
+                        ...?foundByPrize[matchedPrize],
+                        ...nums,
+                      ];
+                    }
+                  }
+                }
+
+                if (foundByPrize.isNotEmpty) break;
+              }
+
+              final ordered = [
+                'G8',
+                'G7',
+                'G6',
+                'G5',
+                'G4',
+                'G3',
+                'G2',
+                'G1',
+                'ĐB',
+              ];
+
+              final result = >[];
+              for (final g in ordered) {
+                final list = foundByPrize[g];
+                if (list != null && list.isNotEmpty) {
+                  result.add({
+                    'giai': g,
+                    'so': list.join(' • '),
+                    'tien': _prizeMoney(g),
+                  });
+                }
+              }
+
+              // Bỏ qua biến labels nếu không dùng
+              if (labels.isEmpty) return [];
+              return result;
+            }
+
+            Future<void> _fetchLotteryResults() async {
+              setState(() {
+                hasSearched = true;
+                isLoading = true;
+                errorMessage = null;
+              });
+
+              final uri = Uri.parse('https://xosodaiphat.com/xsmn-xo-so-mien-nam.html');
+
+              try {
+                final response = await http.get(
+                  uri,
+                  headers: {
+                    'User-Agent':
+                        'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+                  },
+                ).timeout(const Duration(seconds: 12));
+
+                if (response.statusCode != 200) {
+                  throw Exception('HTTP ${response.statusCode}');
+                }
+
+                final parsed = _parseXsmnHtml(response.body);
+                if (parsed.isEmpty) {
+                  throw Exception(
+                    'Không khớp dữ liệu trực tiếp cho $selectedStation ngày ${_formatDateSlash(selectedDate)} trên trang',
+                  );
+                }
+
+                setState(() {
+                  lotteryResults = parsed;
+                  isLoading = false;
+                });
+              } catch (e) {
+                setState(() {
+                  isLoading = false;
+                  lotteryResults = fallbackResults;
+                  errorMessage =
+                      'Chưa lấy được bảng live ($e) — đang hiển thị bảng tạm để anh đối chiếu.';
+                });
+              }
             }
 
             Future<void> _pickDate() async {
@@ -220,7 +411,7 @@ jobs:
                                       ),
                                     ),
                                     Text(
-                                      'v5.4 Pro • Tự động cập nhật',
+                                      'v5.4 Pro • xosodaiphat XSMN',
                                       style: TextStyle(color: Colors.white60, fontSize: 10),
                                     ),
                                   ],
@@ -230,11 +421,7 @@ jobs:
                             Row(
                               children: [
                                 GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      hasSearched = false;
-                                    });
-                                  },
+                                  onTap: isLoading ? null : _fetchLotteryResults,
                                   child: const Icon(Icons.refresh, color: Colors.white70, size: 20),
                                 ),
                                 const SizedBox(width: 16),
@@ -326,7 +513,7 @@ jobs:
                                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                             children: [
                                               Text(
-                                                _formatDate(selectedDate),
+                                                _formatDateDisplay(selectedDate),
                                                 style: const TextStyle(color: Colors.black87, fontSize: 13),
                                               ),
                                               const Icon(Icons.calendar_today, size: 16, color: Colors.grey),
@@ -382,14 +569,10 @@ jobs:
                                   padding: const EdgeInsets.symmetric(vertical: 12),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                                 ),
-                                onPressed: () {
-                                  setState(() {
-                                    hasSearched = true;
-                                  });
-                                },
-                                child: const Text(
-                                  'DÒ NGAY',
-                                  style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 1),
+                                onPressed: isLoading ? null : _fetchLotteryResults,
+                                child: Text(
+                                  isLoading ? 'ĐANG TẢI...' : 'DÒ NGAY',
+                                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 1),
                                 ),
                               ),
                             ),
@@ -409,7 +592,7 @@ jobs:
                                       border: Border.all(color: const Color(0xFFD4AF37), width: 1.5),
                                     ),
                                     child: const Text(
-                                      '⏳ ĐANG CẬP NHẬT KẾT QUẢ,\nVUI LÒNG CHỜ TRONG GIÂY LÁT...',
+                                      'CHỌN NGÀY VÀ ĐÀI RỒI BẤM "DÒ NGAY"\nĐỂ TẢI KẾT QUẢ TỪ XOSODAIPHAT...',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: Color(0xFFFFD700),
@@ -420,77 +603,89 @@ jobs:
                                     ),
                                   ),
                                 )
-                              : SingleChildScrollView(
-                                  child: Column(
-                                    children: [
-                                      Container(
-                                        width: double.infinity,
-                                        padding: const EdgeInsets.symmetric(vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFE0E0E0),
-                                          borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(color: const Color(0xFFD4AF37)),
-                                        ),
-                                        child: Text(
-                                          'KẾT QUẢ ĐÃ CÔNG BỐ\n(${selectedStation.toUpperCase()} • ${_formatDate(selectedDate)})',
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            color: Color(0xFF8B0000),
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Table(
-                                        border: TableBorder.all(color: Colors.white24),
-                                        columnWidths: const {
-                                          0: FlexColumnWidth(1.2),
-                                          1: FlexColumnWidth(2.5),
-                                          2: FlexColumnWidth(2.8),
-                                        },
+                              : isLoading
+                                  ? const Center(
+                                      child: CircularProgressIndicator(color: Color(0xFFFFD700)),
+                                    )
+                                  : SingleChildScrollView(
+                                      child: Column(
                                         children: [
-                                          TableRow(
-                                            decoration: const BoxDecoration(color: Color(0xFF13323B)),
-                                            children: const [
-                                              Padding(padding: EdgeInsets.all(8), child: Text('Giải', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
-                                              Padding(padding: EdgeInsets.all(8), child: Text('Kết quả', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
-                                              Padding(padding: EdgeInsets.all(8), child: Text('Trị giá', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                                          Container(
+                                            width: double.infinity,
+                                            padding: const EdgeInsets.symmetric(vertical: 8),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFE0E0E0),
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(color: const Color(0xFFD4AF37)),
+                                            ),
+                                            child: Text(
+                                              'KẾT QUẢ ĐÃ CÔNG BỐ\n(${selectedStation.toUpperCase()} • ${_formatDateDisplay(selectedDate)})',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                color: Color(0xFF8B0000),
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                          if (errorMessage != null) ...[
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              errorMessage!,
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(color: Color(0xFFFFCC80), fontSize: 11),
+                                            ),
+                                          ],
+                                          const SizedBox(height: 8),
+                                          Table(
+                                            border: TableBorder.all(color: Colors.white24),
+                                            columnWidths: const {
+                                              0: FlexColumnWidth(1.2),
+                                              1: FlexColumnWidth(2.5),
+                                              2: FlexColumnWidth(2.8),
+                                            },
+                                            children: [
+                                              TableRow(
+                                                decoration: const BoxDecoration(color: Color(0xFF13323B)),
+                                                children: const [
+                                                  Padding(padding: EdgeInsets.all(8), child: Text('Giải', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                                                  Padding(padding: EdgeInsets.all(8), child: Text('Kết quả', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                                                  Padding(padding: EdgeInsets.all(8), child: Text('Trị giá', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                                                ],
+                                              ),
+                                              for (var item in lotteryResults)
+                                                TableRow(
+                                                  decoration: BoxDecoration(
+                                                    color: item['giai'] == 'ĐB' ? const Color(0xFF2A2000) : const Color(0xFF163742),
+                                                  ),
+                                                  children: [
+                                                    Padding(
+                                                      padding: const EdgeInsets.all(8),
+                                                      child: Text(item['giai']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                                                    ),
+                                                    Padding(
+                                                      padding: const EdgeInsets.all(8),
+                                                      child: Text(
+                                                        item['so']!,
+                                                        style: TextStyle(
+                                                          color: item['giai'] == 'ĐB' ? const Color(0xFFFF5252) : const Color(0xFFFFD700),
+                                                          fontWeight: FontWeight.bold,
+                                                          fontSize: item['giai'] == 'ĐB' ? 15 : 13,
+                                                        ),
+                                                        textAlign: TextAlign.center,
+                                                      ),
+                                                    ),
+                                                    Padding(
+                                                      padding: const EdgeInsets.all(8),
+                                                      child: Text(item['tien']!, style: const TextStyle(color: Colors.white70, fontSize: 11), textAlign: TextAlign.center),
+                                                    ),
+                                                  ],
+                                                ),
                                             ],
                                           ),
-                                          for (var item in lotteryResults)
-                                            TableRow(
-                                              decoration: BoxDecoration(
-                                                color: item['giai'] == 'ĐB' ? const Color(0xFF2A2000) : const Color(0xFF163742),
-                                              ),
-                                              children: [
-                                                Padding(
-                                                  padding: const EdgeInsets.all(8),
-                                                  child: Text(item['giai']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-                                                ),
-                                                Padding(
-                                                  padding: const EdgeInsets.all(8),
-                                                  child: Text(
-                                                    item['so']!,
-                                                    style: TextStyle(
-                                                      color: item['giai'] == 'ĐB' ? const Color(0xFFFF5252) : const Color(0xFFFFD700),
-                                                      fontWeight: FontWeight.bold,
-                                                      fontSize: item['giai'] == 'ĐB' ? 15 : 13,
-                                                    ),
-                                                    textAlign: TextAlign.center,
-                                                  ),
-                                                ),
-                                                Padding(
-                                                  padding: const EdgeInsets.all(8),
-                                                  child: Text(item['tien']!, style: const TextStyle(color: Colors.white70, fontSize: 11), textAlign: TextAlign.center),
-                                                ),
-                                              ],
-                                            ),
                                         ],
                                       ),
-                                    ],
-                                  ),
-                                ),
+                                    ),
                         ),
                       ),
                       Container(
