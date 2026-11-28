@@ -91,6 +91,7 @@ jobs:
           import 'package:flutter/material.dart';
           import 'package:http/http.dart' as http;
           import 'package:html/parser.dart' as html_parser;
+          import 'package:html/dom.dart' as dom;
 
           void main() {
             WidgetsFlutterBinding.ensureInitialized();
@@ -127,7 +128,7 @@ jobs:
             String? errorMessage;
             bool showBanner = true;
             int currentIndex = 0;
-            DateTime selectedDate = DateTime(2026, 10, 27);
+            DateTime selectedDate = DateTime.now();
             String selectedStation = 'An Giang';
 
             final stations = [
@@ -198,15 +199,38 @@ jobs:
               }
             }
 
+            String? _detectPrize(String rawLabel) {
+              final s = rawLabel.trim().toLowerCase();
+              if (s.contains('đặc biệt') || s == 'đb' || s == 'db') return 'ĐB';
+              if (s.contains('giải nhất') || s == 'g1' || s == '1') return 'G1';
+              if (s.contains('giải nhì') || s == 'g2' || s == '2') return 'G2';
+              if (s.contains('giải ba') || s == 'g3' || s == '3') return 'G3';
+              if (s.contains('giải tư') || s == 'g4' || s == '4') return 'G4';
+              if (s.contains('giải năm') || s == 'g5' || s == '5') return 'G5';
+              if (s.contains('giải sáu') || s == 'g6' || s == '6') return 'G6';
+              if (s.contains('giải bảy') || s == 'g7' || s == '7') return 'G7';
+              if (s.contains('giải tám') || s == 'g8' || s == '8') return 'G8';
+              return null;
+            }
+
+            List<String> _extractNumbers(String cellText) {
+              return cellText
+                  .split(RegExp(r'[\s\-,;|/]+'))
+                  .map((token) => token.replaceAll(RegExp(r'[^0-9]'), ''))
+                  .where((digits) => digits.length >= 2)
+                  .toList();
+            }
+
             List> _parseXsmnHtml(String htmlBody) {
               final doc = html_parser.parse(htmlBody);
               final tables = doc.querySelectorAll('table');
               final stationLower = selectedStation.toLowerCase();
               final dateSlash = _formatDateSlash(selectedDate);
               final dateDash = _formatDateDash(selectedDate);
-              final foundByPrize = <String, List<String>>{};
 
-              for (final table in tables) {
+              final List> bestResult = [];
+
+              for (final dom.Element table in tables) {
                 final textAll = table.text.replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
                 final hasStation = textAll.contains(stationLower);
                 final hasDate = textAll.contains(dateSlash.toLowerCase()) ||
@@ -214,81 +238,70 @@ jobs:
 
                 if (!hasStation && !hasDate) continue;
 
+                final foundByPrize = <String, List<String>>{};
                 final rows = table.querySelectorAll('tr');
+
+                // Xác định cột ứng với đài nếu bảng XSMN có nhiều cột đài ngang nhau
+                int? stationColIndex;
                 for (final tr in rows) {
-                  final cells = tr
-                      .querySelectorAll('th, td')
-                      .map((c) => c.text.trim())
-                      .where((t) => t.isNotEmpty)
-                      .toList();
-                  if (cells.isEmpty) continue;
-
-                  final first = cells.first.toLowerCase();
-                  String? matchedPrize;
-                  if (first.contains('đặc biệt') || first == 'đb' || first == 'db') {
-                    matchedPrize = 'ĐB';
-                  } else if (first.contains('giải nhất') || first == 'g1' || first == '1') {
-                    matchedPrize = 'G1';
-                  } else if (first.contains('giải nhì') || first == 'g2' || first == '2') {
-                    matchedPrize = 'G2';
-                  } else if (first.contains('giải ba') || first == 'g3' || first == '3') {
-                    matchedPrize = 'G3';
-                  } else if (first.contains('giải tư') || first == 'g4' || first == '4') {
-                    matchedPrize = 'G4';
-                  } else if (first.contains('giải năm') || first == 'g5' || first == '5') {
-                    matchedPrize = 'G5';
-                  } else if (first.contains('giải sáu') || first == 'g6' || first == '6') {
-                    matchedPrize = 'G6';
-                  } else if (first.contains('giải bảy') || first == 'g7' || first == '7') {
-                    matchedPrize = 'G7';
-                  } else if (first.contains('giải tám') || first == 'g8' || first == '8') {
-                    matchedPrize = 'G8';
-                  }
-
-                  if (matchedPrize != null) {
-                    final nums = cells
-                        .skip(1)
-                        .expand((s) => s.split(RegExp(r'[\s\-,;]+')))
-                        .map((token) => token.replaceAll(RegExp(r'[^0-9]'), ''))
-                        .where((digits) => digits.length >= 2)
-                        .toList();
-                    if (nums.isNotEmpty) {
-                      foundByPrize[matchedPrize] = [
-                        ...?foundByPrize[matchedPrize],
-                        ...nums,
-                      ];
+                  final headerCells = tr.querySelectorAll('th, td');
+                  for (int i = 0; i < headerCells.length; i++) {
+                    if (headerCells[i].text.toLowerCase().contains(stationLower)) {
+                      stationColIndex = i;
+                      break;
                     }
                   }
+                  if (stationColIndex != null) break;
                 }
 
-                if (foundByPrize.isNotEmpty) break;
-              }
+                for (final tr in rows) {
+                  final cells = tr.querySelectorAll('th, td');
+                  if (cells.isEmpty) continue;
 
-              final ordered = [
-                'G8',
-                'G7',
-                'G6',
-                'G5',
-                'G4',
-                'G3',
-                'G2',
-                'G1',
-                'ĐB',
-              ];
+                  final prize = _detectPrize(cells.first.text);
+                  if (prize == null) continue;
 
-              final List> result = [];
-              for (final g in ordered) {
-                final list = foundByPrize[g];
-                if (list != null && list.isNotEmpty) {
-                  result.add({
-                    'giai': g,
-                    'so': list.join(' • '),
-                    'tien': _prizeMoney(g),
-                  });
+                  final List<String> nums = [];
+                  if (stationColIndex != null && stationColIndex < cells.length) {
+                    nums.addAll(_extractNumbers(cells[stationColIndex].text));
+                  } else {
+                    for (int i = 1; i < cells.length; i++) {
+                      nums.addAll(_extractNumbers(cells[i].text));
+                    }
+                  }
+
+                  if (nums.isNotEmpty) {
+                    foundByPrize[prize] = [
+                      ...?foundByPrize[prize],
+                      ...nums,
+                    ];
+                  }
+                }
+
+                final ordered = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'ĐB'];
+                final List> candidate = [];
+                for (final g in ordered) {
+                  final list = foundByPrize[g];
+                  if (list != null && list.isNotEmpty) {
+                    candidate.add({
+                      'giai': g,
+                      'so': list.join(' • '),
+                      'tien': _prizeMoney(g),
+                    });
+                  }
+                }
+
+                if (candidate.isNotEmpty) {
+                  if (hasStation && hasDate) {
+                    return candidate;
+                  }
+                  if (bestResult.isEmpty) {
+                    bestResult.addAll(candidate);
+                  }
                 }
               }
 
-              return result;
+              return bestResult;
             }
 
             Future<void> _fetchLotteryResults() async {
@@ -316,7 +329,7 @@ jobs:
                 final parsed = _parseXsmnHtml(response.body);
                 if (parsed.isEmpty) {
                   throw Exception(
-                    'Không khớp dữ liệu trực tiếp cho $selectedStation ngày ${_formatDateSlash(selectedDate)} trên trang',
+                    'Chưa khớp bảng cho $selectedStation ngày ${_formatDateSlash(selectedDate)}',
                   );
                 }
 
