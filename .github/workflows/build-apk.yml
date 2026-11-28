@@ -24,12 +24,10 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Setup Project & Bypass Flutter Compiler Task
+      - name: Prepare Source Code
         run: |
-          # 1. Khởi tạo cấu trúc dự án Flutter chuẩn 100% từ gốc
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
 
-          # 2. Cấu hình minSdk 21 và bật internet trong AndroidManifest.xml
           cat << 'EOF' > android/app/src/main/AndroidManifest.xml
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="com.vip.xoso.vip_xo_so_app">
@@ -63,7 +61,6 @@ jobs:
           </manifest>
           EOF
 
-          # 3. Tiêm mã nguồn giao diện hoàn chỉnh vào lib/main.dart
           mkdir -p lib
           cat << 'EOF' > lib/main.dart
           import 'package:flutter/material.dart';
@@ -120,7 +117,6 @@ jobs:
                 body: SafeArea(
                   child: Column(
                     children: [
-                      // Header App
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                         color: const Color(0xFF13323B),
@@ -168,8 +164,6 @@ jobs:
                           ],
                         ),
                       ),
-
-                      // Banner VIP COFFEE QC
                       Container(
                         color: const Color(0xFFFFF3CD),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -214,8 +208,6 @@ jobs:
                           ],
                         ),
                       ),
-
-                      // Khung chọn Ngày & Đài
                       Container(
                         margin: const EdgeInsets.all(12),
                         padding: const EdgeInsets.all(12),
@@ -300,8 +292,6 @@ jobs:
                           ],
                         ),
                       ),
-
-                      // Nội dung kết quả hoặc trạng thái chờ
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -399,8 +389,6 @@ jobs:
                                 ),
                         ),
                       ),
-
-                      // Thanh điều hướng đáy
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         color: const Color(0xFF0C1D23),
@@ -447,36 +435,13 @@ jobs:
           }
           EOF
 
-      - name: Get Dependencies & Bypass Compiler Task
+      - name: Build Release APK
         run: |
           flutter pub get
-          
-          # Liên kết SDK Flutter cho Gradle
-          echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
-
-          # CHẶN ĐỨNG TASK COMPILE FLUTTER GÂY LỖI TRONG HEADLESS SERVER
-          BUILD_GRADLE="android/app/build.gradle"
-          if [ -f "$BUILD_GRADLE" ]; then
-            echo "" >> "$BUILD_GRADLE"
-            echo "tasks.whenTaskAdded { task ->" >> "$BUILD_GRADLE"
-            echo "    if (task.name.contains('compileFlutterBuild')) {" >> "$BUILD_GRADLE"
-            echo "        task.enabled = false" >> "$BUILD_GRADLE"
-            echo "    }" >> "$BUILD_GRADLE"
-            echo "}" >> "$BUILD_GRADLE"
-          fi
-
-          # Tạo sẵn thư mục flutter_assets rỗng để Gradle build thành công mà không bị thiếu tệp
-          mkdir -p build/app/intermediates/flutter/debug/flutter_assets
-          mkdir -p android/app/src/main/assets
-
-          # Build APK trực tiếp qua Gradle cực kỳ nhanh chóng và mượt mà
-          cd android
-          chmod +x gradlew
-          ./gradlew clean
-          ./gradlew assembleDebug --no-daemon
+          flutter build apk --release --no-shrink
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vip-xo-so-apk-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: vip-xo-so-apk-release
+          path: build/app/outputs/flutter-apk/app-release.apk
