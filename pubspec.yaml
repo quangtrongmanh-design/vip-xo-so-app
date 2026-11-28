@@ -12,3 +12,10 @@ dependencies:
 
 flutter:
   uses-material-design: true
+python3 -c '
+p = "pubspec.yaml"
+txt = open(p, encoding="utf-8").read()
+if "http:" not in txt:
+    txt = txt.replace("  cupertino_icons:", "  http: ^1.2.0\n  cupertino_icons:")
+    open(p, "w", encoding="utf-8").write(txt)
+'
