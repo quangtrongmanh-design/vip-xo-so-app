@@ -9,7 +9,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -359,3 +360,92 @@ jobs:
                                               decoration: BoxDecoration(
                                                 color: item['giai'] == 'ĐB' ? const Color(0xFF2A2000) : const Color(0xFF163742),
                                               ),
+                                              children: [
+                                                Padding(
+                                                  padding: const EdgeInsets.all(8),
+                                                  child: Text(item['giai']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                                                ),
+                                                Padding(
+                                                  padding: const EdgeInsets.all(8),
+                                                  child: Text(
+                                                    item['so']!,
+                                                    style: TextStyle(
+                                                      color: item['giai'] == 'ĐB' ? const Color(0xFFFF5252) : const Color(0xFFFFD700),
+                                                      fontWeight: FontWeight.bold,
+                                                      fontSize: item['giai'] == 'ĐB' ? 15 : 13,
+                                                    ),
+                                                    textAlign: TextAlign.center,
+                                                  ),
+                                                ),
+                                                Padding(
+                                                  padding: const EdgeInsets.all(8),
+                                                  child: Text(item['tien']!, style: const TextStyle(color: Colors.white70, fontSize: 11), textAlign: TextAlign.center),
+                                                ),
+                                              ],
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        color: const Color(0xFF0C1D23),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _buildNavItem(Icons.search, 'Dò ngay', 0),
+                            _buildNavItem(Icons.language, 'Trực tiếp Web', 1),
+                            _buildNavItem(Icons.calendar_month, 'Lịch quay', 2),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            Widget _buildNavItem(IconData icon, String label, int index) {
+              bool isSelected = _currentIndex == index;
+              return GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _currentIndex = index;
+                  });
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, color: isSelected ? const Color(0xFFFFD700) : Colors.white60, size: 22),
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: isSelected ? const Color(0xFFFFD700) : Colors.white60,
+                        fontSize: 11,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+          }
+          EOF
+
+      - name: Build Release APK
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter build apk --release --no-shrink
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vip-xo-so-apk-release
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
