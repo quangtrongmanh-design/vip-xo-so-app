@@ -97,3 +97,66 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
+String _formatDateQuery(DateTime d) {
+  final dd = d.day.toString().padLeft(2, '0');
+  final mm = d.month.toString().padLeft(2, '0');
+  return '$dd-$mm-${d.year}';
+}
+
+Future<void> _fetchLotteryResults() async {
+  setState(() {
+    hasSearched = true;
+    isLoading = true;
+    errorMessage = null;
+  });
+
+  final dateParam = _formatDateQuery(selectedDate);
+  final stationParam = Uri.encodeComponent(selectedStation);
+
+  // Đổi link dưới đây thành link API JSON thực tế của anh
+  final uri = Uri.parse(
+    'https://example.com/api/xoso?station=$stationParam&date=$dateParam',
+  );
+
+  try {
+    final response = await http.get(uri).timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) {
+      throw Exception('Máy chủ trả về mã ${response.statusCode}');
+    }
+
+    final decoded = jsonDecode(response.body);
+    final List rawList = decoded is Map && decoded['results'] is List
+        ? decoded['results'] as List
+        : [];
+
+    final parsed = rawList.map>((row) {
+      final item = row as Map;
+      return {
+        'giai': (item['giai'] ?? '').toString(),
+        'so': (item['so'] ?? '').toString(),
+        'tien': (item['tien'] ?? '').toString(),
+      };
+    }).where((e) => e['giai']!.isNotEmpty && e['so']!.isNotEmpty).toList();
+
+    if (parsed.isEmpty) {
+      throw Exception('Chưa có kết quả cho đài/ngày này');
+    }
+
+    setState(() {
+      lotteryResults = parsed;
+      isLoading = false;
+    });
+  } catch (e) {
+    setState(() {
+      isLoading = false;
+      errorMessage = 'Lỗi lấy kết quả: $e';
+      lotteryResults = [];
+    });
+  }
+}{
+  "results": [
+    { "giai": "G8", "so": "38", "tien": "100.000 VNĐ" },
+    { "giai": "ĐB", "so": "301026", "tien": "2.000.000.000 VNĐ" }
+  ]
+}
+onPressed: isLoading ? null : _fetchLotteryResults,
