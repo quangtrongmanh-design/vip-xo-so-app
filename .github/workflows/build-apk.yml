@@ -30,13 +30,28 @@ jobs:
           rm -rf android lib test
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
 
-          python3 -c '
-          p = "pubspec.yaml"
-          txt = open(p, encoding="utf-8").read()
-          if "http:" not in txt:
-              txt = txt.replace("  cupertino_icons:", "  http: ^1.2.0\n  html: ^0.15.4\n  cupertino_icons:")
-              open(p, "w", encoding="utf-8").write(txt)
-          '
+          cat << 'EOF' > pubspec.yaml
+          name: vip_xo_so_app
+          description: "Ứng dụng Dò số VIP COFFEE"
+          publish_to: 'none'
+          version: 1.0.0+1
+
+          environment:
+            sdk: '>=3.0.0 <4.0.0'
+
+          dependencies:
+            flutter:
+              sdk: flutter
+            http: ^1.2.0
+            html: ^0.15.4
+            cupertino_icons: ^1.0.2
+
+          dev_dependencies:
+            flutter_lints: ^2.0.0
+
+          flutter:
+            uses-material-design: true
+          EOF
 
           cat << 'EOF' > android/app/src/main/AndroidManifest.xml
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -189,8 +204,6 @@ jobs:
               final stationLower = selectedStation.toLowerCase();
               final dateSlash = _formatDateSlash(selectedDate);
               final dateDash = _formatDateDash(selectedDate);
-
-              final labels = ['ĐB', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
               final foundByPrize = <String, List<String>>{};
 
               for (final table in tables) {
@@ -275,8 +288,6 @@ jobs:
                 }
               }
 
-              // Bỏ qua biến labels nếu không dùng
-              if (labels.isEmpty) return [];
               return result;
             }
 
