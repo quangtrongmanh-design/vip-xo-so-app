@@ -91,7 +91,6 @@ jobs:
           import 'package:flutter/material.dart';
           import 'package:http/http.dart' as http;
           import 'package:html/parser.dart' as html_parser;
-          import 'package:html/dom.dart' as dom;
 
           void main() {
             WidgetsFlutterBinding.ensureInitialized();
@@ -142,7 +141,7 @@ jobs:
               'Kiên Giang',
             ];
 
-            final List> fallbackResults = [
+            final fallbackResults = [
               {'giai': 'G8', 'so': '0197838', 'tien': '100.000 VNĐ'},
               {'giai': 'G7', 'so': '1967326', 'tien': '200.000 VNĐ'},
               {'giai': 'G6', 'so': '2885080', 'tien': '400.000 VNĐ'},
@@ -154,7 +153,7 @@ jobs:
               {'giai': 'ĐB', 'so': '30102026', 'tien': '2.000.000.000 VNĐ'},
             ];
 
-            List> lotteryResults = [];
+            var lotteryResults = [];
 
             String _formatDateDisplay(DateTime d) {
               final dd = d.day.toString().padLeft(2, '0');
@@ -213,7 +212,7 @@ jobs:
               return null;
             }
 
-            List<String> _extractNumbers(String cellText) {
+            List _extractNumbers(String cellText) {
               return cellText
                   .split(RegExp(r'[\s\-,;|/]+'))
                   .map((token) => token.replaceAll(RegExp(r'[^0-9]'), ''))
@@ -221,16 +220,15 @@ jobs:
                   .toList();
             }
 
-            List> _parseXsmnHtml(String htmlBody) {
+            List _parseXsmnHtml(String htmlBody) {
               final doc = html_parser.parse(htmlBody);
               final tables = doc.querySelectorAll('table');
               final stationLower = selectedStation.toLowerCase();
               final dateSlash = _formatDateSlash(selectedDate);
               final dateDash = _formatDateDash(selectedDate);
+              var bestResult = [];
 
-              final List> bestResult = [];
-
-              for (final dom.Element table in tables) {
+              for (final table in tables) {
                 final textAll = table.text.replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
                 final hasStation = textAll.contains(stationLower);
                 final hasDate = textAll.contains(dateSlash.toLowerCase()) ||
@@ -238,10 +236,9 @@ jobs:
 
                 if (!hasStation && !hasDate) continue;
 
-                final foundByPrize = <String, List<String>>{};
+                final foundByPrize = {};
                 final rows = table.querySelectorAll('tr');
 
-                // Xác định cột ứng với đài nếu bảng XSMN có nhiều cột đài ngang nhau
                 int? stationColIndex;
                 for (final tr in rows) {
                   final headerCells = tr.querySelectorAll('th, td');
@@ -261,7 +258,7 @@ jobs:
                   final prize = _detectPrize(cells.first.text);
                   if (prize == null) continue;
 
-                  final List<String> nums = [];
+                  final nums = [];
                   if (stationColIndex != null && stationColIndex < cells.length) {
                     nums.addAll(_extractNumbers(cells[stationColIndex].text));
                   } else {
@@ -271,15 +268,14 @@ jobs:
                   }
 
                   if (nums.isNotEmpty) {
-                    foundByPrize[prize] = [
-                      ...?foundByPrize[prize],
-                      ...nums,
-                    ];
+                    final currentList = List.from(foundByPrize[prize] ?? []);
+                    currentList.addAll(nums);
+                    foundByPrize[prize] = currentList;
                   }
                 }
 
                 final ordered = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'ĐB'];
-                final List> candidate = [];
+                final candidate = [];
                 for (final g in ordered) {
                   final list = foundByPrize[g];
                   if (list != null && list.isNotEmpty) {
@@ -296,7 +292,7 @@ jobs:
                     return candidate;
                   }
                   if (bestResult.isEmpty) {
-                    bestResult.addAll(candidate);
+                    bestResult = candidate;
                   }
                 }
               }
