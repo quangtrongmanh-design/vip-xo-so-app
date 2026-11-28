@@ -97,8 +97,22 @@ jobs:
           }
 
           class _XoSoHomePageState extends State<XoSoHomePage> {
-            bool hasSearched = false;
+            bool hasSearched = true;
+            bool showBanner = true;
             int currentIndex = 0;
+            DateTime selectedDate = DateTime(2026, 10, 27);
+            String selectedStation = 'An Giang';
+
+            final stations = [
+              'An Giang',
+              'Tây Ninh',
+              'Bình Thuận',
+              'Vĩnh Long',
+              'Cần Thơ',
+              'Sóc Trăng',
+              'Tiền Giang',
+              'Kiên Giang',
+            ];
 
             final lotteryResults = [
               {'giai': 'G8', 'so': '0197838', 'tien': '100.000 VNĐ'},
@@ -111,6 +125,63 @@ jobs:
               {'giai': 'G1', 'so': '2215488', 'tien': '30.000.000 VNĐ'},
               {'giai': 'ĐB', 'so': '30102026', 'tien': '2.000.000.000 VNĐ'},
             ];
+
+            String _formatDate(DateTime d) {
+              final dd = d.day.toString().padLeft(2, '0');
+              final mm = d.month.toString().padLeft(2, '0');
+              return '$dd / $mm / ${d.year}';
+            }
+
+            Future<void> _pickDate() async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: selectedDate,
+                firstDate: DateTime(2020, 1, 1),
+                lastDate: DateTime(2030, 12, 31),
+              );
+              if (picked != null) {
+                setState(() {
+                  selectedDate = picked;
+                });
+              }
+            }
+
+            void _pickStation() {
+              showModalBottomSheet(
+                context: context,
+                backgroundColor: const Color(0xFF13323B),
+                builder: (ctx) {
+                  return SafeArea(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: stations.length,
+                      itemBuilder: (context, index) {
+                        final name = stations[index];
+                        final active = name == selectedStation;
+                        return ListTile(
+                          title: Text(
+                            name,
+                            style: TextStyle(
+                              color: active ? const Color(0xFFFFD700) : Colors.white,
+                              fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                            ),
+                          ),
+                          trailing: active
+                              ? const Icon(Icons.check, color: Color(0xFFFFD700))
+                              : null,
+                          onTap: () {
+                            setState(() {
+                              selectedStation = name;
+                            });
+                            Navigator.pop(context);
+                          },
+                        );
+                      },
+                    ),
+                  );
+                },
+              );
+            }
 
             @override
             Widget build(BuildContext context) {
@@ -157,59 +228,74 @@ jobs:
                               ],
                             ),
                             Row(
-                              children: const [
-                                Icon(Icons.refresh, color: Colors.white70, size: 20),
-                                SizedBox(width: 16),
-                                Icon(Icons.settings, color: Colors.white70, size: 20),
+                              children: [
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      hasSearched = false;
+                                    });
+                                  },
+                                  child: const Icon(Icons.refresh, color: Colors.white70, size: 20),
+                                ),
+                                const SizedBox(width: 16),
+                                const Icon(Icons.settings, color: Colors.white70, size: 20),
                               ],
                             ),
                           ],
                         ),
                       ),
-                      Container(
-                        color: const Color(0xFFFFF3CD),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Row(
-                                children: const [
-                                  Text('🔥 ', style: TextStyle(fontSize: 12)),
-                                  Expanded(
-                                    child: Text(
-                                      'VIP COFFEE – Liên hệ QC: 0819914199',
-                                      style: TextStyle(
-                                        color: Color(0xFF856404),
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
+                      if (showBanner)
+                        Container(
+                          color: const Color(0xFFFFF3CD),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Row(
+                                  children: const [
+                                    Text('🔥 ', style: TextStyle(fontSize: 12)),
+                                    Expanded(
+                                      child: Text(
+                                        'VIP COFFEE – Liên hệ QC: 0819914199',
+                                        style: TextStyle(
+                                          color: Color(0xFF856404),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFC107),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text(
-                                'LIÊN HỆ',
-                                style: TextStyle(
-                                  color: Colors.black87,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
+                                  ],
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            const Icon(Icons.close, size: 14, color: Color(0xFF856404)),
-                          ],
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFC107),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text(
+                                  'LIÊN HỆ',
+                                  style: TextStyle(
+                                    color: Colors.black87,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    showBanner = false;
+                                  });
+                                },
+                                child: const Icon(Icons.close, size: 14, color: Color(0xFF856404)),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
                       Container(
                         margin: const EdgeInsets.all(12),
                         padding: const EdgeInsets.all(12),
@@ -228,18 +314,24 @@ jobs:
                                     children: [
                                       const Text('Ngày', style: TextStyle(color: Colors.white70, fontSize: 12)),
                                       const SizedBox(height: 4),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: const [
-                                            Text('27 / 10 / 2026', style: TextStyle(color: Colors.black87, fontSize: 13)),
-                                            Icon(Icons.calendar_today, size: 16, color: Colors.grey),
-                                          ],
+                                      InkWell(
+                                        onTap: _pickDate,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                _formatDate(selectedDate),
+                                                style: const TextStyle(color: Colors.black87, fontSize: 13),
+                                              ),
+                                              const Icon(Icons.calendar_today, size: 16, color: Colors.grey),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -252,18 +344,28 @@ jobs:
                                     children: [
                                       const Text('Đài', style: TextStyle(color: Colors.white70, fontSize: 12)),
                                       const SizedBox(height: 4),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: const [
-                                            Text('An Giang', style: TextStyle(color: Colors.black87, fontSize: 13, fontWeight: FontWeight.bold)),
-                                            Icon(Icons.arrow_drop_down, color: Colors.grey),
-                                          ],
+                                      InkWell(
+                                        onTap: _pickStation,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                selectedStation,
+                                                style: const TextStyle(
+                                                  color: Colors.black87,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              const Icon(Icons.arrow_drop_down, color: Colors.grey),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -329,12 +431,12 @@ jobs:
                                           borderRadius: BorderRadius.circular(6),
                                           border: Border.all(color: const Color(0xFFD4AF37)),
                                         ),
-                                        child: const Text(
-                                          'KẾT QUẢ ĐÃ CÔNG BỐ\n(AN GIANG)',
+                                        child: Text(
+                                          'KẾT QUẢ ĐÃ CÔNG BỐ\n(${selectedStation.toUpperCase()} • ${_formatDate(selectedDate)})',
                                           textAlign: TextAlign.center,
-                                          style: TextStyle(
+                                          style: const TextStyle(
                                             color: Color(0xFF8B0000),
-                                            fontSize: 14,
+                                            fontSize: 13,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
