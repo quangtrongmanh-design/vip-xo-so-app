@@ -32,7 +32,7 @@ jobs:
           mkdir -p /tmp/repo_assets
           find . -maxdepth 3 -type f \( -iname "*icon*" -o -iname "*logo*" -o -iname "*xsmn*" -o -iname "*xoso*" -o -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) ! -path "./.git/*" ! -path "./android/*" ! -path "./ios/*" ! -path "./web/*" ! -path "./linux/*" ! -path "./macos/*" ! -path "./windows/*" -exec cp {} /tmp/repo_assets/ \;
 
-          rm -rf android lib test pubspec.yaml
+          rm -rf android test pubspec.yaml
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
 
           cat << 'EOF' > android/key.properties
@@ -172,10 +172,6 @@ jobs:
               </application>
           </manifest>
           EOF
-
-          mkdir -p lib
-          cat << 'EOF' > lib/main.dart
-          import 'package:flutter/material.dart';
 
       - name: Khoi phuc Keystore tu Secrets
         run: |
