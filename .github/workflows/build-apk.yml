@@ -180,6 +180,12 @@ jobs:
               return '$dd / $mm / ${d.year}';
             }
 
+            String _formatDateUrl(DateTime d) {
+              final dd = d.day.toString().padLeft(2, '0');
+              final mm = d.month.toString().padLeft(2, '0');
+              return '$dd-$mm-${d.year}';
+            }
+
             List<String> _dateCandidates(DateTime d) {
               final dd = d.day.toString().padLeft(2, '0');
               final mm = d.month.toString().padLeft(2, '0');
@@ -220,41 +226,123 @@ jobs:
               }
             }
 
+            int _expectedDigitLength(String giai) {
+              switch (giai) {
+                case 'G8':
+                  return 2;
+                case 'G7':
+                  return 3;
+                case 'G6':
+                case 'G5':
+                  return 4;
+                case 'G4':
+                case 'G3':
+                case 'G2':
+                case 'G1':
+                  return 5;
+                case 'ĐB':
+                  return 6;
+                default:
+                  return 0;
+              }
+            }
+
             String? _detectPrize(String rawLabel) {
-              final s = rawLabel.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-              if (s.contains('đặc biệt') || s == 'đb' || s == 'db' || s == 'đb.') return 'ĐB';
-              if (s.contains('giải nhất') || s == 'g1' || s == 'g.1' || s == '1') return 'G1';
-              if (s.contains('giải nhì') || s == 'g2' || s == 'g.2' || s == '2') return 'G2';
-              if (s.contains('giải ba') || s == 'g3' || s == 'g.3' || s == '3') return 'G3';
-              if (s.contains('giải tư') || s == 'g4' || s == 'g.4' || s == '4') return 'G4';
-              if (s.contains('giải năm') || s == 'g5' || s == 'g.5' || s == '5') return 'G5';
-              if (s.contains('giải sáu') || s == 'g6' || s == 'g.6' || s == '6') return 'G6';
-              if (s.contains('giải bảy') || s == 'g7' || s == 'g.7' || s == '7') return 'G7';
-              if (s.contains('giải tám') || s == 'g8' || s == 'g.8' || s == '8') return 'G8';
+              final cleaned = rawLabel
+                  .trim()
+                  .toLowerCase()
+                  .replaceAll(RegExp(r'[\s\.\:\-\(\)\[\]]+'), '');
+              if (cleaned.isEmpty) return null;
+
+              if (cleaned.contains('đặcbiệt') ||
+                  cleaned.contains('dacbiet') ||
+                  cleaned == 'đb' ||
+                  cleaned == 'gđb' ||
+                  cleaned == 'db' ||
+                  cleaned == 'gdb' ||
+                  cleaned.startsWith('đb') ||
+                  cleaned.startsWith('gđb')) {
+                return 'ĐB';
+              }
+              if (cleaned.contains('giảinhất') || cleaned == 'g1' || cleaned == '1') return 'G1';
+              if (cleaned.contains('giảinhì') || cleaned == 'g2' || cleaned == '2') return 'G2';
+              if (cleaned.contains('giảiba') || cleaned == 'g3' || cleaned == '3') return 'G3';
+              if (cleaned.contains('giảitư') || cleaned == 'g4' || cleaned == '4') return 'G4';
+              if (cleaned.contains('giảinăm') || cleaned == 'g5' || cleaned == '5') return 'G5';
+              if (cleaned.contains('giảisáu') || cleaned == 'g6' || cleaned == '6') return 'G6';
+              if (cleaned.contains('giảibảy') || cleaned == 'g7' || cleaned == '7') return 'G7';
+              if (cleaned.contains('giảitám') || cleaned == 'g8' || cleaned == '8') return 'G8';
               return null;
             }
 
-            List<String> _extractNumbers(String cellText) {
-              return cellText
-                  .split(RegExp(r'[\s\-,;|/]+'))
-                  .map((token) => token.replaceAll(RegExp(r'[^0-9]'), ''))
-                  .where((digits) => digits.length >= 2)
-                  .toList();
+            List<String> _extractNumbersForPrize(dynamic cellElement, String prize) {
+              final expectedLen = _expectedDigitLength(prize);
+              final childNodes = cellElement.querySelectorAll('span, div, p, b, strong, li');
+              final rawPieces = <String>[];
+
+              if (childNodes.isNotEmpty) {
+                for (final node in childNodes) {
+                  if (node.children.isEmpty) {
+                    rawPieces.add(node.text);
+                  }
+                }
+              }
+              if (rawPieces.isEmpty) {
+                rawPieces.add(cellElement.text);
+              }
+
+              final result = <String>[];
+              for (final piece in rawPieces) {
+                final tokens = piece
+                    .split(RegExp(r'[\s\-,;|/•]+'))
+                    .map((t) => t.replaceAll(RegExp(r'[^0-9]'), ''))
+                    .where((d) => d.isNotEmpty)
+                    .toList();
+
+                for (final digits in tokens) {
+                  if (expectedLen > 0 &&
+                      digits.length > expectedLen &&
+                      digits.length % expectedLen == 0) {
+                    for (int i = 0; i < digits.length; i += expectedLen) {
+                      result.add(digits.substring(i, i + expectedLen));
+                    }
+                  } else if (digits.length >= 2) {
+                    result.add(digits);
+                  }
+                }
+              }
+              return result;
             }
 
-            List _parseXsmnHtml(String htmlBody) {
+            String _normalizeStation(String s) {
+              return s
+                  .toLowerCase()
+                  .replaceAll('.', '')
+                  .replaceAll('tp hcm', 'tphcm')
+                  .replaceAll('hồ chí minh', 'tphcm')
+                  .replaceAll('ho chi minh', 'tphcm')
+                  .replaceAll(RegExp(r'\s+'), ' ')
+                  .trim();
+            }
+
+            List _parseXsmnHtml(String htmlBody, {bool requireDateMatch = true}) {
               final doc = html_parser.parse(htmlBody);
               final tables = doc.querySelectorAll('table');
-              final stationLower = selectedStation.toLowerCase().replaceAll('.', '');
+              final stationNorm = _normalizeStation(selectedStation);
               final dateKeys = _dateCandidates(selectedDate).map((e) => e.toLowerCase()).toList();
               var bestResult = [];
 
               for (final table in tables) {
-                final textAll = table.text.replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
-                final hasStation = textAll.contains(stationLower);
-                final hasDate = dateKeys.any((dk) => textAll.contains(dk));
+                final tableNorm = _normalizeStation(table.text);
+                final hasStation = tableNorm.contains(stationNorm);
+                if (!hasStation) continue;
 
-                if (!hasStation && !hasDate) continue;
+                final parentText = (table.parent?.text ?? '').toLowerCase();
+                final grandParentText = (table.parent?.parent?.text ?? '').toLowerCase();
+                final combinedContext = '$tableNorm $parentText $grandParentText';
+                final hasDate = dateKeys.any((dk) => combinedContext.contains(dk));
+
+                if (requireDateMatch && !hasDate) continue;
 
                 final foundByPrize = {};
                 final rows = table.querySelectorAll('tr');
@@ -263,8 +351,8 @@ jobs:
                 for (final tr in rows) {
                   final headerCells = tr.querySelectorAll('th, td');
                   for (int i = 0; i < headerCells.length; i++) {
-                    final hText = headerCells[i].text.toLowerCase().replaceAll('.', '');
-                    if (hText.contains(stationLower)) {
+                    final hNorm = _normalizeStation(headerCells[i].text);
+                    if (hNorm.contains(stationNorm)) {
                       stationColIndex = i;
                       break;
                     }
@@ -281,11 +369,9 @@ jobs:
 
                   final nums = [];
                   if (stationColIndex != null && stationColIndex < cells.length) {
-                    nums.addAll(_extractNumbers(cells[stationColIndex].text));
-                  } else {
-                    for (int i = 1; i < cells.length; i++) {
-                      nums.addAll(_extractNumbers(cells[i].text));
-                    }
+                    nums.addAll(_extractNumbersForPrize(cells[stationColIndex], prize));
+                  } else if (cells.length == 2) {
+                    nums.addAll(_extractNumbersForPrize(cells[1], prize));
                   }
 
                   if (nums.isNotEmpty) {
@@ -308,11 +394,9 @@ jobs:
                   }
                 }
 
-                if (candidate.isNotEmpty) {
-                  if (hasStation && hasDate) {
-                    return candidate;
-                  }
-                  if (bestResult.isEmpty) {
+                if (candidate.length >= 8) {
+                  if (candidate.length == 9) return candidate;
+                  if (candidate.length > bestResult.length) {
                     bestResult = candidate;
                   }
                 }
@@ -329,22 +413,40 @@ jobs:
                 lotteryResults = [];
               });
 
-              final uri = Uri.parse('https://xosodaiphat.com/xsmn-xo-so-mien-nam.html');
+              final headers = {
+                'User-Agent':
+                    'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+              };
+
+              final dateUrl = 'https://xosodaiphat.com/xsmn-${_formatDateUrl(selectedDate)}.html';
+              final mainUrl = 'https://xosodaiphat.com/xsmn-xo-so-mien-nam.html';
 
               try {
-                final response = await http.get(
-                  uri,
-                  headers: {
-                    'User-Agent':
-                        'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
-                  },
-                ).timeout(const Duration(seconds: 12));
+                var parsed = [];
 
-                if (response.statusCode != 200) {
-                  throw Exception('HTTP ${response.statusCode}');
+                // 1. Ưu tiên trang chi tiết đúng ngày được chọn
+                try {
+                  final respByDate = await http
+                      .get(Uri.parse(dateUrl), headers: headers)
+                      .timeout(const Duration(seconds: 10));
+                  if (respByDate.statusCode == 200) {
+                    parsed = _parseXsmnHtml(respByDate.body, requireDateMatch: false);
+                  }
+                } catch (_) {}
+
+                // 2. Nếu trang theo ngày chưa có đủ 9 giải, kiểm tra thêm trang tổng hợp XSMN
+                if (parsed.length < 9) {
+                  final respMain = await http
+                      .get(Uri.parse(mainUrl), headers: headers)
+                      .timeout(const Duration(seconds: 12));
+                  if (respMain.statusCode == 200) {
+                    final fromMain = _parseXsmnHtml(respMain.body, requireDateMatch: true);
+                    if (fromMain.length > parsed.length) {
+                      parsed = fromMain;
+                    }
+                  }
                 }
 
-                final parsed = _parseXsmnHtml(response.body);
                 if (parsed.isEmpty) {
                   setState(() {
                     isLoading = false;
@@ -358,7 +460,9 @@ jobs:
                 setState(() {
                   lotteryResults = parsed;
                   isLoading = false;
-                  statusNote = 'Đã trích xuất trực tiếp từ xosodaiphat.com';
+                  statusNote = parsed.length == 9
+                      ? 'Đã trích xuất đủ 9/9 giải từ xosodaiphat.com'
+                      : 'Đã trích xuất ${parsed.length}/9 giải từ xosodaiphat.com';
                 });
               } catch (e) {
                 setState(() {
@@ -458,7 +562,7 @@ jobs:
                   child: Column(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                         color: const Color(0xFF13323B),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -466,12 +570,12 @@ jobs:
                             Row(
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.all(5),
+                                  padding: const EdgeInsets.all(4),
                                   decoration: BoxDecoration(
                                     color: Colors.redAccent,
-                                    borderRadius: BorderRadius.circular(6),
+                                    borderRadius: BorderRadius.circular(5),
                                   ),
-                                  child: const Text('🎟️', style: TextStyle(fontSize: 14)),
+                                  child: const Text('🎟️', style: TextStyle(fontSize: 13)),
                                 ),
                                 const SizedBox(width: 8),
                                 Column(
@@ -481,14 +585,14 @@ jobs:
                                       'DÒ SỐ',
                                       style: TextStyle(
                                         color: Colors.white,
-                                        fontSize: 16,
+                                        fontSize: 15,
                                         fontWeight: FontWeight.bold,
                                         letterSpacing: 1,
                                       ),
                                     ),
                                     Text(
-                                      'v5.6 Pro • Lịch chuẩn XSMN',
-                                      style: TextStyle(color: Colors.white60, fontSize: 10),
+                                      'v5.7 Pro • Lịch chuẩn XSMN',
+                                      style: TextStyle(color: Colors.white60, fontSize: 9.5),
                                     ),
                                   ],
                                 ),
@@ -498,7 +602,7 @@ jobs:
                               children: [
                                 GestureDetector(
                                   onTap: isLoading ? null : _fetchLotteryResults,
-                                  child: const Icon(Icons.refresh, color: Colors.white70, size: 19),
+                                  child: const Icon(Icons.refresh, color: Colors.white70, size: 18),
                                 ),
                                 const SizedBox(width: 14),
                                 GestureDetector(
@@ -507,7 +611,7 @@ jobs:
                                       currentIndex = 2;
                                     });
                                   },
-                                  child: const Icon(Icons.settings, color: Colors.white70, size: 19),
+                                  child: const Icon(Icons.settings, color: Colors.white70, size: 18),
                                 ),
                               ],
                             ),
@@ -517,7 +621,7 @@ jobs:
                       if (showBanner)
                         Container(
                           color: const Color(0xFFFFF3CD),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -530,7 +634,7 @@ jobs:
                                         'VIP COFFEE – Liên hệ QC: 0819914199',
                                         style: TextStyle(
                                           color: Color(0xFF856404),
-                                          fontSize: 11,
+                                          fontSize: 10.5,
                                           fontWeight: FontWeight.bold,
                                         ),
                                         overflow: TextOverflow.ellipsis,
@@ -540,7 +644,7 @@ jobs:
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFFFC107),
                                   borderRadius: BorderRadius.circular(4),
@@ -568,7 +672,7 @@ jobs:
                         ),
                       Expanded(child: _buildCurrentTab()),
                       Container(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        padding: const EdgeInsets.symmetric(vertical: 5),
                         color: const Color(0xFF0C1D23),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -599,8 +703,8 @@ jobs:
               return Column(
                 children: [
                   Container(
-                    margin: const EdgeInsets.fromLTRB(10, 7, 10, 6),
-                    padding: const EdgeInsets.all(8),
+                    margin: const EdgeInsets.fromLTRB(10, 6, 10, 5),
+                    padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
                       color: const Color(0xFF183B46),
                       borderRadius: BorderRadius.circular(8),
@@ -616,13 +720,13 @@ jobs:
                                 children: [
                                   Text(
                                     'Ngày (${_weekdayLabel(selectedDate)})',
-                                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                                    style: const TextStyle(color: Colors.white70, fontSize: 10.5),
                                   ),
-                                  const SizedBox(height: 3),
+                                  const SizedBox(height: 2),
                                   InkWell(
                                     onTap: _pickDate,
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(5),
@@ -632,9 +736,9 @@ jobs:
                                         children: [
                                           Text(
                                             _formatDateDisplay(selectedDate),
-                                            style: const TextStyle(color: Colors.black87, fontSize: 12),
+                                            style: const TextStyle(color: Colors.black87, fontSize: 11.5),
                                           ),
-                                          const Icon(Icons.calendar_today, size: 14, color: Colors.grey),
+                                          const Icon(Icons.calendar_today, size: 13, color: Colors.grey),
                                         ],
                                       ),
                                     ),
@@ -647,12 +751,12 @@ jobs:
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('Đài theo lịch', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                                  const SizedBox(height: 3),
+                                  const Text('Đài theo lịch', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
+                                  const SizedBox(height: 2),
                                   InkWell(
                                     onTap: _pickStation,
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(5),
@@ -664,11 +768,11 @@ jobs:
                                             selectedStation,
                                             style: const TextStyle(
                                               color: Colors.black87,
-                                              fontSize: 12,
+                                              fontSize: 11.5,
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),
-                                          const Icon(Icons.arrow_drop_down, size: 18, color: Colors.grey),
+                                          const Icon(Icons.arrow_drop_down, size: 17, color: Colors.grey),
                                         ],
                                       ),
                                     ),
@@ -678,13 +782,14 @@ jobs:
                             ),
                           ],
                         ),
-                        const SizedBox(height: 7),
+                        const SizedBox(height: 6),
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF1976D2),
-                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              minimumSize: const Size(0, 32),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
                             ),
                             onPressed: isLoading ? null : _fetchLotteryResults,
@@ -692,7 +797,7 @@ jobs:
                               isLoading ? 'ĐANG TẢI...' : 'DÒ NGAY',
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 13,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 1,
                               ),
@@ -704,7 +809,7 @@ jobs:
                   ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 5),
                       child: !hasSearched
                           ? Center(
                               child: Container(
@@ -734,7 +839,7 @@ jobs:
                                   children: [
                                     Container(
                                       width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                                      padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 6),
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFE0E0E0),
                                         borderRadius: BorderRadius.circular(5),
@@ -745,38 +850,38 @@ jobs:
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
                                           color: Color(0xFF8B0000),
-                                          fontSize: 11.5,
+                                          fontSize: 11,
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
                                     ),
                                     if (statusNote != null) ...[
-                                      const SizedBox(height: 3),
+                                      const SizedBox(height: 2),
                                       Text(
                                         statusNote!,
                                         textAlign: TextAlign.center,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: Color(0xFFFFCC80), fontSize: 10),
+                                        style: const TextStyle(color: Color(0xFFFFCC80), fontSize: 9.5),
                                       ),
                                     ],
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 3),
                                     if (lotteryResults.isNotEmpty)
                                       Expanded(
                                         child: Table(
                                           border: TableBorder.all(color: Colors.white24),
                                           columnWidths: const {
-                                            0: FlexColumnWidth(0.85),
-                                            1: FlexColumnWidth(3.65),
-                                            2: FlexColumnWidth(1.65),
+                                            0: FlexColumnWidth(0.8),
+                                            1: FlexColumnWidth(3.8),
+                                            2: FlexColumnWidth(1.5),
                                           },
                                           children: [
                                             TableRow(
                                               decoration: const BoxDecoration(color: Color(0xFF13323B)),
                                               children: const [
-                                                Padding(padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2), child: Text('Giải', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11.5), textAlign: TextAlign.center)),
-                                                Padding(padding: EdgeInsets.symmetric(vertical: 4, horizontal: 4), child: Text('Kết quả', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11.5), textAlign: TextAlign.center)),
-                                                Padding(padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2), child: Text('Trị giá', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11.5), textAlign: TextAlign.center)),
+                                                Padding(padding: EdgeInsets.symmetric(vertical: 3, horizontal: 2), child: Text('Giải', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11), textAlign: TextAlign.center)),
+                                                Padding(padding: EdgeInsets.symmetric(vertical: 3, horizontal: 4), child: Text('Kết quả', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11), textAlign: TextAlign.center)),
+                                                Padding(padding: EdgeInsets.symmetric(vertical: 3, horizontal: 2), child: Text('Trị giá', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11), textAlign: TextAlign.center)),
                                               ],
                                             ),
                                             for (var item in lotteryResults)
@@ -786,15 +891,19 @@ jobs:
                                                 ),
                                                 children: [
                                                   Padding(
-                                                    padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 2),
+                                                    padding: const EdgeInsets.symmetric(vertical: 2.5, horizontal: 2),
                                                     child: Text(
                                                       item['giai']!,
-                                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11.5),
+                                                      style: TextStyle(
+                                                        color: item['giai'] == 'ĐB' ? const Color(0xFFFFD700) : Colors.white,
+                                                        fontWeight: FontWeight.bold,
+                                                        fontSize: 11,
+                                                      ),
                                                       textAlign: TextAlign.center,
                                                     ),
                                                   ),
                                                   Padding(
-                                                    padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 4),
+                                                    padding: const EdgeInsets.symmetric(vertical: 2.5, horizontal: 4),
                                                     child: Text(
                                                       item['so']!,
                                                       style: TextStyle(
@@ -802,17 +911,17 @@ jobs:
                                                         fontWeight: FontWeight.bold,
                                                         fontSize: item['giai'] == 'ĐB'
                                                             ? 13.5
-                                                            : (item['so']!.length > 22 ? 11.0 : 12.0),
-                                                        height: 1.15,
+                                                            : (item['so']!.length > 22 ? 10.5 : 11.5),
+                                                        height: 1.1,
                                                       ),
                                                       textAlign: TextAlign.center,
                                                     ),
                                                   ),
                                                   Padding(
-                                                    padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 2),
+                                                    padding: const EdgeInsets.symmetric(vertical: 2.5, horizontal: 2),
                                                     child: Text(
                                                       item['tien']!,
-                                                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                                                      style: const TextStyle(color: Colors.white70, fontSize: 10.5),
                                                       textAlign: TextAlign.center,
                                                       maxLines: 1,
                                                       softWrap: false,
@@ -959,13 +1068,13 @@ jobs:
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, color: isSelected ? const Color(0xFFFFD700) : Colors.white60, size: 20),
-                    const SizedBox(height: 2),
+                    Icon(icon, color: isSelected ? const Color(0xFFFFD700) : Colors.white60, size: 19),
+                    const SizedBox(height: 1),
                     Text(
                       label,
                       style: TextStyle(
                         color: isSelected ? const Color(0xFFFFD700) : Colors.white60,
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                       ),
                     ),
