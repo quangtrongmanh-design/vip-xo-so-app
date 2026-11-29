@@ -13,3 +13,186 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.16.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Prepare Project & Code
+        run: |
+          mkdir -p /tmp/repo_assets
+          find . -maxdepth 3 -type f \( -iname "*icon*" -o -iname "*logo*" -o -iname "*xsmn*" -o -iname "*xoso*" -o -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) ! -path "./.git/*" ! -path "./android/*" ! -path "./ios/*" ! -path "./web/*" ! -path "./linux/*" ! -path "./macos/*" ! -path "./windows/*" -exec cp {} /tmp/repo_assets/ \;
+
+          rm -rf android lib test pubspec.yaml
+          flutter create --org com.vip.xoso --project-name vip_xo_so_app .
+
+          cat << 'EOF' > android/key.properties
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=../upload-keystore.jks
+          EOF
+
+          cat << 'EOF' > android/app/build.gradle
+          plugins {
+              id "com.android.application"
+              id "kotlin-android"
+              id "dev.flutter.flutter-gradle-plugin"
+          }
+
+          def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
+
+          android {
+              namespace "com.vip.xoso"
+              compileSdkVersion flutter.compileSdkVersion
+
+              signingConfigs {
+                  release {
+                      if (keystorePropertiesFile.exists()) {
+                          keyAlias keystoreProperties['keyAlias']
+                          keyPassword keystoreProperties['keyPassword']
+                          storeFile file(keystoreProperties['storeFile'])
+                          storePassword keystoreProperties['storePassword']
+                      }
+                  }
+              }
+
+              defaultConfig {
+                  applicationId "com.vip.xoso"
+                  minSdkVersion 21
+                  targetSdkVersion flutter.targetSdkVersion
+                  versionCode 1
+                  versionName "6.2"
+              }
+
+              buildTypes {
+                  release {
+                      signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+                  }
+              }
+          }
+
+          flutter {
+              source '../..'
+          }
+          EOF
+
+          mkdir -p assets/icon
+          CUSTOM_ICON=$(find /tmp/repo_assets -type f \( -iname "*icon*" -o -iname "*logo*" -o -iname "*xsmn*" -o -iname "*xoso*" \) | head -n 1)
+          if [ -z "$CUSTOM_ICON" ]; then
+            CUSTOM_ICON=$(find /tmp/repo_assets -type f | head -n 1)
+          fi
+
+          USE_CUSTOM_ICON="false"
+          if [ -n "$CUSTOM_ICON" ] && [ -f "$CUSTOM_ICON" ]; then
+            cp "$CUSTOM_ICON" assets/icon/app_icon.png
+            USE_CUSTOM_ICON="true"
+            echo "Đã dùng icon XSMN từ file: $CUSTOM_ICON"
+          else
+            echo "Không tìm thấy file icon tải lên trong repo, giữ icon mặc định."
+          fi
+
+          cat << 'EOF' > pubspec.yaml
+          name: vip_xo_so_app
+          description: "Ứng dụng Dò số VIP COFFEE"
+          publish_to: 'none'
+          version: 1.0.0+1
+
+          environment:
+            sdk: '>=3.0.0 <4.0.0'
+
+          dependencies:
+            flutter:
+              sdk: flutter
+            http: ^1.2.0
+            html: ^0.15.4
+            cupertino_icons: ^1.0.2
+
+          dev_dependencies:
+            flutter_lints: ^2.0.0
+            flutter_launcher_icons: ^0.13.1
+
+          flutter:
+            uses-material-design: true
+          EOF
+
+          if [ "$USE_CUSTOM_ICON" = "true" ]; then
+            cat << 'EOF' >> pubspec.yaml
+
+          flutter_launcher_icons:
+            android: true
+            ios: false
+            image_path: "assets/icon/app_icon.png"
+            min_sdk_android: 21
+          EOF
+          fi
+
+          cat << 'EOF' > android/app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="com.vip.xoso.vip_xo_so_app">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application
+                  android:label="Dò số"
+                  android:name="${applicationName}"
+                  android:icon="@mipmap/ic_launcher"
+                  android:usesCleartextTraffic="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop"
+                      android:theme="@style/LaunchTheme"
+                      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+                      android:hardwareAccelerated="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <meta-data
+                        android:name="io.flutter.embedding.android.NormalTheme"
+                        android:resource="@style/NormalTheme"
+                        />
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <meta-data
+                      android:name="flutterEmbedding"
+                      android:value="2" />
+              </application>
+          </manifest>
+          EOF
+
+          mkdir -p lib
+          cat << 'EOF' > lib/main.dart
+          # <-- DÁN TOÀN BỘ CODE lib/main.dart CỦA ANH VÀO ĐÂY -->
+          EOF
+
+      - name: Khoi phuc Keystore tu Secrets
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > upload-keystore.jks
+          cp upload-keystore.jks android/upload-keystore.jks
+
+      - name: Get dependencies & Icon
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons || true
+
+      - name: Build file AAB phat hanh
+        run: flutter build appbundle --release
+
+      - name: Tai file AAB ve
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-aab
+          path: build/app/outputs/bundle/release/app-release.aab
