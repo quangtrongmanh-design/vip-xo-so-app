@@ -175,8 +175,7 @@ jobs:
 
           mkdir -p lib
           cat << 'EOF' > lib/main.dart
-          # <-- DÁN TOÀN BỘ CODE lib/main.dart CỦA ANH VÀO ĐÂY -->
-          EOF
+          import 'package:flutter/material.dart';
 
       - name: Khoi phuc Keystore tu Secrets
         run: |
