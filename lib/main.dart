@@ -42,7 +42,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
   DateTime selectedDate = DateTime.now();
   late String selectedStation;
 
-  final List> resultRows = [];
+  final resultRows = [];
 
   final weeklySchedule = {
     DateTime.monday: ['TP. HCM', 'Đồng Tháp', 'Cà Mau'],
@@ -54,7 +54,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
     DateTime.sunday: ['Tiền Giang', 'Kiên Giang', 'Đà Lạt'],
   };
 
-  List> lotteryResults = [];
+  var lotteryResults = [];
 
   @override
   void initState() {
@@ -63,7 +63,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
     selectedStation = todayStations.first;
   }
 
-  List<String> _stationsForDate(DateTime d) {
+  List _stationsForDate(DateTime d) {
     return weeklySchedule[d.weekday] ?? ['An Giang', 'Tây Ninh', 'Bình Thuận'];
   }
 
@@ -106,7 +106,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
     return '${d.year}-$mm-$dd';
   }
 
-  List<String> _dateCandidates(DateTime d) {
+  List _dateCandidates(DateTime d) {
     final dd = d.day.toString().padLeft(2, '0');
     final mm = d.month.toString().padLeft(2, '0');
     final dayNoPad = d.day.toString();
@@ -195,10 +195,10 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
     return null;
   }
 
-  List<String> _extractNumbersForPrize(dynamic cellElement, String prize) {
+  List _extractNumbersForPrize(dynamic cellElement, String prize) {
     final expectedLen = _expectedDigitLength(prize);
     final childNodes = cellElement.querySelectorAll('span, div, p, b, strong, li');
-    final rawPieces = <String>[];
+    final rawPieces = [];
 
     if (childNodes.isNotEmpty) {
       for (final node in childNodes) {
@@ -211,7 +211,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
       rawPieces.add(cellElement.text);
     }
 
-    final result = <String>[];
+    final result = [];
     for (final piece in rawPieces) {
       final tokens = piece
           .split(RegExp(r'[\s\-,;|/•]+'))
@@ -245,12 +245,12 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
         .trim();
   }
 
-  List> _parseXsmnHtml(String htmlBody, {bool requireDateMatch = true}) {
+  List _parseXsmnHtml(String htmlBody, {bool requireDateMatch = true}) {
     final doc = html_parser.parse(htmlBody);
     final tables = doc.querySelectorAll('table');
     final stationNorm = _normalizeStation(selectedStation);
-    final dateKeys = _dateCandidates(selectedDate).map((e) => e.toLowerCase()).toList();
-    List> bestResult = [];
+    final dateKeys = _dateCandidates(selectedDate).map((e) => e.toString().toLowerCase()).toList();
+    var bestResult = [];
 
     for (final table in tables) {
       final tableNorm = _normalizeStation(table.text);
@@ -264,7 +264,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
 
       if (requireDateMatch && !hasDate) continue;
 
-      final Map<String, List<String>> foundByPrize = {};
+      final foundByPrize = {};
       final rows = table.querySelectorAll('tr');
 
       int? stationColIndex;
@@ -287,7 +287,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
         final prize = _detectPrize(cells.first.text);
         if (prize == null) continue;
 
-        final nums = <String>[];
+        final nums = [];
         if (stationColIndex != null && stationColIndex < cells.length) {
           nums.addAll(_extractNumbersForPrize(cells[stationColIndex], prize));
         } else if (cells.length == 2) {
@@ -295,13 +295,14 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
         }
 
         if (nums.isNotEmpty) {
-          foundByPrize.putIfAbsent(prize, () => []);
-          foundByPrize[prize]!.addAll(nums);
+          final currentList = List.from(foundByPrize[prize] ?? []);
+          currentList.addAll(nums);
+          foundByPrize[prize] = currentList;
         }
       }
 
       final ordered = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'ĐB'];
-      final candidate = >[];
+      final candidate = [];
       for (final g in ordered) {
         final list = foundByPrize[g];
         if (list != null && list.isNotEmpty) {
@@ -344,7 +345,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
     final stationParam = Uri.encodeComponent(selectedStation);
 
     try {
-      List> parsed = [];
+      var parsed = [];
 
       try {
         final respByDate = await http
@@ -377,14 +378,16 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
           if (response.statusCode == 200 && response.body.trim().startsWith('{')) {
             final decoded = jsonDecode(response.body);
             if (decoded is Map && decoded['rows'] is List) {
-              final rawList = decoded['rows'] as List;
+              final rawList = decoded['rows'];
               parsed = rawList
                   .map((row) => {
                         'giai': '${row['giai'] ?? ''}',
                         'so': '${row['so'] ?? ''}',
                         'tien': _prizeMoney('${row['giai'] ?? ''}'),
                       })
-                  .where((e) => e['giai']!.isNotEmpty && e['so']!.isNotEmpty)
+                  .where((e) =>
+                      '${e['giai'] ?? ''}'.isNotEmpty &&
+                      '${e['so'] ?? ''}'.isNotEmpty)
                   .toList();
             }
           }
