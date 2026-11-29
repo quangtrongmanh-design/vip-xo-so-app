@@ -369,7 +369,7 @@ jobs:
 
                 final parentText = (table.parent?.text ?? '').toLowerCase();
                 final grandParentText = (table.parent?.parent?.text ?? '').toLowerCase();
-                final combinedContext = '$tableNorm $parentText$grandParentText';
+                final combinedContext = '$tableNorm $parentText $grandParentText';
                 final hasDate = dateKeys.any((dk) => combinedContext.contains(dk));
 
                 if (requireDateMatch && !hasDate) continue;
@@ -775,3 +775,302 @@ jobs:
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  const Text('Đài theo lịch', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
+                                  const SizedBox(height: 2),
+                                  InkWell(
+                                    onTap: _pickStation,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            selectedStation,
+                                            style: const TextStyle(
+                                              color: Colors.black87,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const Icon(Icons.arrow_drop_down, size: 17, color: Colors.grey),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF1976D2),
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              minimumSize: const Size(0, 32),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                            ),
+                            onPressed: isLoading ? null : _fetchLotteryResults,
+                            child: Text(
+                              isLoading ? 'ĐANG TẢI...' : 'DÒ NGAY',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 5),
+                      child: !hasSearched
+                          ? Center(
+                              child: Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF163742),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: const Color(0xFFD4AF37), width: 1.5),
+                                ),
+                                child: Text(
+                                  '${_weekdayLabel(selectedDate)} (${_formatDateDisplay(selectedDate)})\nĐài mở thưởng: ${_stationsForDate(selectedDate).join(" • ")}\n\nBấm "DÒ NGAY" để lấy kết quả $selectedStation.',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Color(0xFFFFD700),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : isLoading
+                              ? const Center(
+                                  child: CircularProgressIndicator(color: Color(0xFFFFD700)),
+                                )
+                              : Column(
+                                  children: [
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 6),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE0E0E0),
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(color: const Color(0xFFD4AF37)),
+                                      ),
+                                      child: Text(
+                                        '${selectedStation.toUpperCase()} • ${_weekdayLabel(selectedDate)} ${_formatDateDisplay(selectedDate)}',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Color(0xFF8B0000),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    if (statusNote != null) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        statusNote!,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Color(0xFFFFCC80), fontSize: 9.5),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 3),
+                                    if (lotteryResults.isNotEmpty)
+                                      Expanded(
+                                        child: Table(
+                                          border: TableBorder.all(color: Colors.white24),
+                                          columnWidths: const {
+                                            0: FlexColumnWidth(0.8),
+                                            1: FlexColumnWidth(3.8),
+                                            2: FlexColumnWidth(1.5),
+                                          },
+                                          children: [
+                                            TableRow(
+                                              decoration: const BoxDecoration(color: Color(0xFF13323B)),
+                                              children: const [
+                                                Padding(padding: EdgeInsets.symmetric(vertical: 3, horizontal: 2), child: Text('Giải', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11), textAlign: TextAlign.center)),
+                                                Padding(padding: EdgeInsets.symmetric(vertical: 3, horizontal: 4), child: Text('Kết quả', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11), textAlign: TextAlign.center)),
+                                                Padding(padding: EdgeInsets.symmetric(vertical: 3, horizontal: 2), child: Text('Trị giá', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11), textAlign: TextAlign.center)),
+                                              ],
+                                            ),
+                                            for (var item in lotteryResults)
+                                              TableRow(
+                                                decoration: BoxDecoration(
+                                                  color: item['giai'] == 'ĐB' ? const Color(0xFF2A2000) : const Color(0xFF163742),
+                                                ),
+                                                children: [
+                                                  Padding(
+                                                    padding: const EdgeInsets.symmetric(vertical: 2.5, horizontal: 2),
+                                                    child: Text(
+                                                      item['giai']!,
+                                                      style: TextStyle(
+                                                        color: item['giai'] == 'ĐB' ? const Color(0xFFFFD700) : Colors.white,
+                                                        fontWeight: FontWeight.bold,
+                                                        fontSize: 11,
+                                                      ),
+                                                      textAlign: TextAlign.center,
+                                                    ),
+                                                  ),
+                                                  Padding(
+                                                    padding: const EdgeInsets.symmetric(vertical: 2.5, horizontal: 4),
+                                                    child: Text(
+                                                      item['so']!,
+                                                      style: TextStyle(
+                                                        color: item['giai'] == 'ĐB' ? const Color(0xFFFF5252) : const Color(0xFFFFD700),
+                                                        fontWeight: FontWeight.bold,
+                                                        fontSize: item['giai'] == 'ĐB'
+                                                            ? 13.5
+                                                            : (item['so']!.length > 22 ? 10.5 : 11.5),
+                                                        height: 1.1,
+                                                      ),
+                                                      textAlign: TextAlign.center,
+                                                    ),
+                                                  ),
+                                                  Padding(
+                                                    padding: const EdgeInsets.symmetric(vertical: 2.5, horizontal: 2),
+                                                    child: Text(
+                                                      item['tien']!,
+                                                      style: const TextStyle(color: Colors.white70, fontSize: 10.5),
+                                                      textAlign: TextAlign.center,
+                                                      maxLines: 1,
+                                                      softWrap: false,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            Widget _buildScheduleTab() {
+              final days = [
+                DateTime.monday,
+                DateTime.tuesday,
+                DateTime.wednesday,
+                DateTime.thursday,
+                DateTime.friday,
+                DateTime.saturday,
+                DateTime.sunday,
+              ];
+
+              String nameOfDay(int wd) {
+                switch (wd) {
+                  case DateTime.monday:
+                    return 'Thứ 2';
+                  case DateTime.tuesday:
+                    return 'Thứ 3';
+                  case DateTime.wednesday:
+                    return 'Thứ 4';
+                  case DateTime.thursday:
+                    return 'Thứ 5';
+                  case DateTime.friday:
+                    return 'Thứ 6';
+                  case DateTime.saturday:
+                    return 'Thứ 7';
+                  case DateTime.sunday:
+                    return 'Chủ Nhật';
+                  default:
+                    return '';
+                }
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: days.length,
+                itemBuilder: (context, idx) {
+                  final wd = days[idx];
+                  final list = weeklySchedule[wd] ?? [];
+                  return Card(
+                    color: const Color(0xFF163742),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      title: Text(
+                        nameOfDay(wd),
+                        style: const TextStyle(color: Color(0xFFFFD700), fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                        list.join(' • '),
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      trailing: const Icon(Icons.chevron_right, color: Colors.white60),
+                      onTap: () {
+                        setState(() {
+                          selectedStation = list.first;
+                          currentIndex = 0;
+                          hasSearched = false;
+                          statusNote = null;
+                          lotteryResults = [];
+                        });
+                      },
+                    ),
+                  );
+                },
+              );
+            }
+
+            Widget _buildNavItem(IconData icon, String label, int index) {
+              bool isSelected = currentIndex == index;
+              return GestureDetector(
+                onTap: () {
+                  setState(() {
+                    currentIndex = index;
+                  });
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, color: isSelected ? const Color(0xFFFFD700) : Colors.white60, size: 19),
+                    const SizedBox(height: 1),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: isSelected ? const Color(0xFFFFD700) : Colors.white60,
+                        fontSize: 10.5,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+          }
+          EOF
+
+      - name: Build Debug APK
+        run: |
+          flutter pub get
+          if grep -q "flutter_launcher_icons" pubspec.yaml; then
+            dart run flutter_launcher_icons
+          fi
+          flutter analyze lib/main.dart --no-fatal-infos
+          flutter build apk --debug
+          ls -lh build/app/outputs/flutter-apk/app-debug.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vip-xo-so-apk-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
