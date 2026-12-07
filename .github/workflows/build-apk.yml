@@ -57,7 +57,7 @@ jobs:
 
           android {
               namespace "com.vip.xoso"
-              compileSdkVersion flutter.compileSdkVersion
+              compileSdkVersion 34
 
               signingConfigs {
                   release {
