@@ -1,15 +1,107 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:html/parser.dart' as html_parser;
+import 'package:http/http.dart' as http;
 
-void main() {
+const String kAppOpenAdUnitId = 'ca-app-pub-6728269995032831/1120924133';
+
+class AppOpenAdManager {
+  AppOpenAd? _appOpenAd;
+  bool _isShowingAd = false;
+  DateTime? _lastShownAt;
+
+  void loadAd() {
+    if (_appOpenAd != null) return;
+    AppOpenAd.load(
+      adUnitId: kAppOpenAdUnitId,
+      request: const AdRequest(),
+      adLoadCallback: AppOpenAdLoadCallback(
+        onAdLoaded: (ad) {
+          _appOpenAd = ad;
+        },
+        onAdFailedToLoad: (error) {
+          _appOpenAd = null;
+        },
+      ),
+    );
+  }
+
+  void showAdIfAvailable() {
+    if (_isShowingAd) return;
+    if (_lastShownAt != null &&
+        DateTime.now().difference(_lastShownAt!).inSeconds < 60) {
+      return;
+    }
+    final ad = _appOpenAd;
+    if (ad == null) {
+      loadAd();
+      return;
+    }
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdShowedFullScreenContent: (ad) {
+        _isShowingAd = true;
+        _lastShownAt = DateTime.now();
+      },
+      onAdDismissedFullScreenContent: (ad) {
+        _isShowingAd = false;
+        ad.dispose();
+        _appOpenAd = null;
+        loadAd();
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        _isShowingAd = false;
+        ad.dispose();
+        _appOpenAd = null;
+        loadAd();
+      },
+    );
+    ad.show();
+  }
+}
+
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await MobileAds.instance.initialize();
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  final AppOpenAdManager _appOpenAdManager = AppOpenAdManager();
+  bool _shownInitialAd = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _appOpenAdManager.loadAd();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future.delayed(const Duration(seconds: 2));
+      if (!mounted || _shownInitialAd) return;
+      _shownInitialAd = true;
+      _appOpenAdManager.showAdIfAvailable();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _appOpenAdManager.showAdIfAvailable();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -184,14 +276,30 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
         cleaned.startsWith('gđb')) {
       return 'ĐB';
     }
-    if (cleaned.contains('giảinhất') || cleaned == 'g1' || cleaned == '1') return 'G1';
-    if (cleaned.contains('giảinhì') || cleaned == 'g2' || cleaned == '2') return 'G2';
-    if (cleaned.contains('giảiba') || cleaned == 'g3' || cleaned == '3') return 'G3';
-    if (cleaned.contains('giảitư') || cleaned == 'g4' || cleaned == '4') return 'G4';
-    if (cleaned.contains('giảinăm') || cleaned == 'g5' || cleaned == '5') return 'G5';
-    if (cleaned.contains('giảisáu') || cleaned == 'g6' || cleaned == '6') return 'G6';
-    if (cleaned.contains('giảibảy') || cleaned == 'g7' || cleaned == '7') return 'G7';
-    if (cleaned.contains('giảitám') || cleaned == 'g8' || cleaned == '8') return 'G8';
+    if (cleaned.contains('giảinhất') || cleaned == 'g1' || cleaned == '1') {
+      return 'G1';
+    }
+    if (cleaned.contains('giảinhì') || cleaned == 'g2' || cleaned == '2') {
+      return 'G2';
+    }
+    if (cleaned.contains('giảiba') || cleaned == 'g3' || cleaned == '3') {
+      return 'G3';
+    }
+    if (cleaned.contains('giảitư') || cleaned == 'g4' || cleaned == '4') {
+      return 'G4';
+    }
+    if (cleaned.contains('giảinăm') || cleaned == 'g5' || cleaned == '5') {
+      return 'G5';
+    }
+    if (cleaned.contains('giảisáu') || cleaned == 'g6' || cleaned == '6') {
+      return 'G6';
+    }
+    if (cleaned.contains('giảibảy') || cleaned == 'g7' || cleaned == '7') {
+      return 'G7';
+    }
+    if (cleaned.contains('giảitám') || cleaned == 'g8' || cleaned == '8') {
+      return 'G8';
+    }
     return null;
   }
 
@@ -249,7 +357,9 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
     final doc = html_parser.parse(htmlBody);
     final tables = doc.querySelectorAll('table');
     final stationNorm = _normalizeStation(selectedStation);
-    final dateKeys = _dateCandidates(selectedDate).map((e) => e.toString().toLowerCase()).toList();
+    final dateKeys = _dateCandidates(selectedDate)
+        .map((e) => e.toString().toLowerCase())
+        .toList();
     var bestResult = [];
 
     for (final table in tables) {
@@ -339,7 +449,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
           'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
     };
 
-    final dateUrl = 'https://xosodaiphat.com/xsmn-${_formatDateUrl(selectedDate)}.html';
+    final dateUrl =
+        'https://xosodaiphat.com/xsmn-${_formatDateUrl(selectedDate)}.html';
     final mainUrl = 'https://xosodaiphat.com/xsmn-xo-so-mien-nam.html';
     final dateParam = _formatDateQuery(selectedDate);
     final stationParam = Uri.encodeComponent(selectedStation);
@@ -375,7 +486,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
           final response = await http
               .get(uri, headers: headers)
               .timeout(const Duration(seconds: 12));
-          if (response.statusCode == 200 && response.body.trim().startsWith('{')) {
+          if (response.statusCode == 200 &&
+              response.body.trim().startsWith('{')) {
             final decoded = jsonDecode(response.body);
             if (decoded is Map && decoded['rows'] is List) {
               final rawList = decoded['rows'];
@@ -477,7 +589,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                         name,
                         style: TextStyle(
                           color: active ? const Color(0xFFFFD700) : Colors.white,
-                          fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                          fontWeight:
+                              active ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
                       trailing: active
@@ -542,7 +655,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                           ),
                           Text(
                             'v5.8 Pro • Lịch chuẩn XSMN',
-                            style: TextStyle(color: Colors.white60, fontSize: 9.5),
+                            style:
+                                TextStyle(color: Colors.white60, fontSize: 9.5),
                           ),
                         ],
                       ),
@@ -552,7 +666,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                     children: [
                       GestureDetector(
                         onTap: isLoading ? null : _fetchLotteryResults,
-                        child: const Icon(Icons.refresh, color: Colors.white70, size: 18),
+                        child: const Icon(Icons.refresh,
+                            color: Colors.white70, size: 18),
                       ),
                       const SizedBox(width: 14),
                       GestureDetector(
@@ -561,7 +676,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                             currentIndex = 1;
                           });
                         },
-                        child: const Icon(Icons.settings, color: Colors.white70, size: 18),
+                        child: const Icon(Icons.settings,
+                            color: Colors.white70, size: 18),
                       ),
                     ],
                   ),
@@ -571,7 +687,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
             if (showBanner)
               Container(
                 color: const Color(0xFFFFF3CD),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -594,7 +711,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 1.5),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFFC107),
                         borderRadius: BorderRadius.circular(4),
@@ -615,7 +733,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                           showBanner = false;
                         });
                       },
-                      child: const Icon(Icons.close, size: 13, color: Color(0xFF856404)),
+                      child: const Icon(Icons.close,
+                          size: 13, color: Color(0xFF856404)),
                     ),
                   ],
                 ),
@@ -666,13 +785,15 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                       children: [
                         Text(
                           'Ngày (${_weekdayLabel(selectedDate)})',
-                          style: const TextStyle(color: Colors.white70, fontSize: 10.5),
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 10.5),
                         ),
                         const SizedBox(height: 2),
                         InkWell(
                           onTap: _pickDate,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 5),
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(5),
@@ -682,9 +803,11 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                               children: [
                                 Text(
                                   _formatDateDisplay(selectedDate),
-                                  style: const TextStyle(color: Colors.black87, fontSize: 11.5),
+                                  style: const TextStyle(
+                                      color: Colors.black87, fontSize: 11.5),
                                 ),
-                                const Icon(Icons.calendar_today, size: 13, color: Colors.grey),
+                                const Icon(Icons.calendar_today,
+                                    size: 13, color: Colors.grey),
                               ],
                             ),
                           ),
@@ -699,13 +822,15 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                       children: [
                         const Text(
                           'Đài quay',
-                          style: TextStyle(color: Colors.white70, fontSize: 10.5),
+                          style:
+                              TextStyle(color: Colors.white70, fontSize: 10.5),
                         ),
                         const SizedBox(height: 2),
                         InkWell(
                           onTap: _pickStation,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 5),
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(5),
@@ -716,11 +841,13 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                                 Expanded(
                                   child: Text(
                                     selectedStation,
-                                    style: const TextStyle(color: Colors.black87, fontSize: 11.5),
+                                    style: const TextStyle(
+                                        color: Colors.black87, fontSize: 11.5),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                const Icon(Icons.arrow_drop_down, size: 16, color: Colors.grey),
+                                const Icon(Icons.arrow_drop_down,
+                                    size: 16, color: Colors.grey),
                               ],
                             ),
                           ),
@@ -739,18 +866,21 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                       ? const SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
                         )
                       : const Icon(Icons.search, size: 16),
                   label: Text(
                     isLoading ? 'Đang dò kết quả...' : 'Dò kết quả ngay',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF00A884),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 7),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
                   ),
                 ),
               ),
@@ -786,19 +916,25 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
               : lotteryResults.isEmpty
                   ? const SizedBox.shrink()
                   : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       itemCount: lotteryResults.length,
                       itemBuilder: (context, index) {
                         final item = lotteryResults[index];
                         final isSpecial = item['giai'] == 'ĐB';
                         return Container(
                           margin: const EdgeInsets.only(bottom: 5),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 7),
                           decoration: BoxDecoration(
-                            color: isSpecial ? const Color(0xFF3A1D24) : const Color(0xFF13323B),
+                            color: isSpecial
+                                ? const Color(0xFF3A1D24)
+                                : const Color(0xFF13323B),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: isSpecial ? Colors.redAccent : Colors.white12,
+                              color: isSpecial
+                                  ? Colors.redAccent
+                                  : Colors.white12,
                             ),
                           ),
                           child: Row(
@@ -808,7 +944,9 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                                 child: Text(
                                   '${item['giai']}',
                                   style: TextStyle(
-                                    color: isSpecial ? const Color(0xFFFFD700) : Colors.tealAccent,
+                                    color: isSpecial
+                                        ? const Color(0xFFFFD700)
+                                        : Colors.tealAccent,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 12,
                                   ),
@@ -818,7 +956,9 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                                 child: Text(
                                   '${item['so']}',
                                   style: TextStyle(
-                                    color: isSpecial ? const Color(0xFFFFD700) : Colors.white,
+                                    color: isSpecial
+                                        ? const Color(0xFFFFD700)
+                                        : Colors.white,
                                     fontWeight: FontWeight.bold,
                                     fontSize: isSpecial ? 15 : 13,
                                     letterSpacing: 0.8,
@@ -827,7 +967,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                               ),
                               Text(
                                 '${item['tien']}',
-                                style: const TextStyle(color: Colors.white60, fontSize: 10.5),
+                                style: const TextStyle(
+                                    color: Colors.white60, fontSize: 10.5),
                               ),
                             ],
                           ),
@@ -855,8 +996,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
       itemBuilder: (context, index) {
         final wd = days[index];
         final stations = weeklySchedule[wd] ?? [];
-        final sampleDate =
-            DateTime.now().add(Duration(days: (wd - DateTime.now().weekday + 7) % 7));
+        final sampleDate = DateTime.now()
+            .add(Duration(days: (wd - DateTime.now().weekday + 7) % 7));
         return Container(
           margin: const EdgeInsets.only(bottom: 7),
           padding: const EdgeInsets.all(9),
@@ -883,14 +1024,16 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                 children: stations
                     .map(
                       (st) => Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: const Color(0xFF183B46),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           st,
-                          style: const TextStyle(color: Colors.white, fontSize: 11),
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 11),
                         ),
                       ),
                     )
