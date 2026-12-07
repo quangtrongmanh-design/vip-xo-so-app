@@ -1,7 +1,7 @@
 name: vip_xo_so_app
 description: VIP Xổ Số App
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -9,13 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  http: ^1.2.0
+  google_mobile_ads: ^5.1.0
 
 flutter:
   uses-material-design: true
-python3 -c '
-p = "pubspec.yaml"
-txt = open(p, encoding="utf-8").read()
-if "http:" not in txt:
-    txt = txt.replace("  cupertino_icons:", "  http: ^1.2.0\n  cupertino_icons:")
-    open(p, "w", encoding="utf-8").write(txt)
-'
