@@ -72,7 +72,7 @@ jobs:
 
               defaultConfig {
                   applicationId "com.vip.xoso"
-                  minSdkVersion 21
+                  minSdkVersion 24
                   targetSdkVersion flutter.targetSdkVersion
                   versionCode 2
                   versionName "6.3"
@@ -137,7 +137,7 @@ jobs:
             android: true
             ios: false
             image_path: "assets/icon/app_icon.png"
-            min_sdk_android: 21
+            min_sdk_android: 24
           EOF
           fi
 
