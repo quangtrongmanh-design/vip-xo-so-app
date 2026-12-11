@@ -8,10 +8,10 @@ android {
     compileSdkVersion flutter.compileSdkVersion
     defaultConfig {
         applicationId "com.vip.xoso"
-        minSdkVersion 21
+        minSdkVersion 24
         targetSdkVersion flutter.targetSdkVersion
-        versionCode 1
-        versionName "6.2"
+        versionCode 2
+        versionName "6.3"
     }
 }
 flutter {
