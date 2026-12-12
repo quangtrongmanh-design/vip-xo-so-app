@@ -83,8 +83,8 @@ jobs:
                   applicationId "com.vip.xoso"
                   minSdkVersion 24
                   targetSdkVersion 36
-                  versionCode 3
-                  versionName "6.4"
+                  versionCode 4
+                  versionName "6.5"
               }
 
               buildTypes {
@@ -118,7 +118,7 @@ jobs:
           name: vip_xo_so_app
           description: "Ứng dụng Dò số VIP COFFEE"
           publish_to: 'none'
-          version: 1.0.2+3
+          version: 1.0.2+4
 
           environment:
             sdk: '>=3.0.0 <4.0.0'
@@ -128,7 +128,7 @@ jobs:
               sdk: flutter
             http: ^1.2.0
             html: ^0.15.4
-            google_mobile_ads: ^4.0.0
+            google_mobile_ads: ^5.2.0
             cupertino_icons: ^1.0.2
 
           dev_dependencies:
