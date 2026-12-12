@@ -17,7 +17,6 @@ class AppOpenAdManager {
       AppOpenAd.load(
         adUnitId: kAppOpenAdUnitId,
         request: const AdRequest(),
-        orientation: AppOpenAd.orientationPortrait,
         adLoadCallback: AppOpenAdLoadCallback(
           onAdLoaded: (ad) {
             _appOpenAd = ad;
