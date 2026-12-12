@@ -13,19 +13,23 @@ class AppOpenAdManager {
 
   void loadAd() {
     if (_appOpenAd != null) return;
-    AppOpenAd.load(
-      adUnitId: kAppOpenAdUnitId,
-      request: const AdRequest(),
-      orientation: AppOpenAd.orientationPortrait,
-      adLoadCallback: AppOpenAdLoadCallback(
-        onAdLoaded: (ad) {
-          _appOpenAd = ad;
-        },
-        onAdFailedToLoad: (error) {
-          _appOpenAd = null;
-        },
-      ),
-    );
+    try {
+      AppOpenAd.load(
+        adUnitId: kAppOpenAdUnitId,
+        request: const AdRequest(),
+        orientation: AppOpenAd.orientationPortrait,
+        adLoadCallback: AppOpenAdLoadCallback(
+          onAdLoaded: (ad) {
+            _appOpenAd = ad;
+          },
+          onAdFailedToLoad: (error) {
+            _appOpenAd = null;
+          },
+        ),
+      );
+    } catch (_) {
+      _appOpenAd = null;
+    }
   }
 
   void showAdIfAvailable() {
@@ -39,31 +43,41 @@ class AppOpenAdManager {
       loadAd();
       return;
     }
-    ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdShowedFullScreenContent: (ad) {
-        _isShowingAd = true;
-        _lastShownAt = DateTime.now();
-      },
-      onAdDismissedFullScreenContent: (ad) {
-        _isShowingAd = false;
+    try {
+      ad.fullScreenContentCallback = FullScreenContentCallback(
+        onAdShowedFullScreenContent: (ad) {
+          _isShowingAd = true;
+          _lastShownAt = DateTime.now();
+        },
+        onAdDismissedFullScreenContent: (ad) {
+          _isShowingAd = false;
+          ad.dispose();
+          _appOpenAd = null;
+          loadAd();
+        },
+        onAdFailedToShowFullScreenContent: (ad, error) {
+          _isShowingAd = false;
+          ad.dispose();
+          _appOpenAd = null;
+          loadAd();
+        },
+      );
+      ad.show();
+    } catch (_) {
+      _isShowingAd = false;
+      try {
         ad.dispose();
-        _appOpenAd = null;
-        loadAd();
-      },
-      onAdFailedToShowFullScreenContent: (ad, error) {
-        _isShowingAd = false;
-        ad.dispose();
-        _appOpenAd = null;
-        loadAd();
-      },
-    );
-    ad.show();
+      } catch (_) {}
+      _appOpenAd = null;
+    }
   }
 }
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await MobileAds.instance.initialize();
+  try {
+    await MobileAds.instance.initialize();
+  } catch (_) {}
   runApp(const MyApp());
 }
 
