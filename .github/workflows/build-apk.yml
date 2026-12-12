@@ -35,6 +35,13 @@ jobs:
           rm -rf android test pubspec.yaml
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
 
+          if [ -f "android/settings.gradle" ]; then
+            sed -i 's/com.android.application" version "[0-9.]\+"/com.android.application" version "8.2.1"/g' android/settings.gradle
+          fi
+          if [ -f "android/build.gradle" ]; then
+            sed -i 's/com.android.tools.build:gradle:[0-9.]\+/com.android.tools.build:gradle:8.2.1/g' android/build.gradle
+          fi
+
           cat << 'EOF' > android/key.properties
           storePassword=${{ secrets.KEYSTORE_PASSWORD }}
           keyPassword=${{ secrets.KEY_PASSWORD }}
