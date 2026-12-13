@@ -172,7 +172,7 @@ jobs:
               7: ['Tiền Giang', 'Kiên Giang', 'Đà Lạt'],
             };
 
-            static const List> _prizes = [
+            static const _prizes = [
               {'giai': 'G8', 'so': '74', 'gia': '100k'},
               {'giai': 'G7', 'so': '714', 'gia': '200k'},
               {'giai': 'G6', 'so': '8810 • 9337 • 3980', 'gia': '400k'},
