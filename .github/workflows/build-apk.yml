@@ -63,10 +63,10 @@ jobs:
           text = re.sub(r'(plugins\s*\{.*?\n\})', r'\1\n' + signing_block, text, count=1, flags=re.DOTALL)
           text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
           text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
-          text = text.replace("versionCode = flutter.versionCode", "versionCode = 13")
-          text = text.replace("versionCode flutter.versionCode", "versionCode 13")
-          text = text.replace('versionName = flutter.versionName', 'versionName = "7.4"')
-          text = text.replace('versionName flutter.versionName', 'versionName "7.4"')
+          text = text.replace("versionCode = flutter.versionCode", "versionCode = 14")
+          text = text.replace("versionCode flutter.versionCode", "versionCode 14")
+          text = text.replace('versionName = flutter.versionName', 'versionName = "7.5"')
+          text = text.replace('versionName flutter.versionName', 'versionName "7.5"')
           text = re.sub(
               r'release\s*\{.*?signingConfig\s*=?\s*signingConfigs\.debug\s*\}',
               """release {
@@ -93,7 +93,7 @@ jobs:
           name: vip_xo_so_app
           description: "Ứng dụng Dò số VIP COFFEE"
           publish_to: 'none'
-          version: 1.0.2+13
+          version: 1.0.2+14
 
           environment:
             sdk: '>=3.0.0 <4.0.0'
@@ -200,6 +200,30 @@ jobs:
               'Đà Lạt': 'da-lat',
             };
 
+            static const _stationAliases = {
+              'TP. HCM': ['tp. hcm', 'tp hcm', 'tphcm', 'hồ chí minh', 'ho chi minh', 'sài gòn', 'sai gon', 'hcm'],
+              'Đồng Tháp': ['đồng tháp', 'dong thap', 'dt'],
+              'Cà Mau': ['cà mau', 'ca mau', 'cm'],
+              'Bến Tre': ['bến tre', 'ben tre', 'btr'],
+              'Vũng Tàu': ['vũng tàu', 'vung tau', 'vt'],
+              'Bạc Liêu': ['bạc liêu', 'bac lieu', 'bl'],
+              'Đồng Nai': ['đồng nai', 'dong nai', 'dn'],
+              'Cần Thơ': ['cần thơ', 'can tho', 'ct'],
+              'Sóc Trăng': ['sóc trăng', 'soc trang', 'st'],
+              'Tây Ninh': ['tây ninh', 'tay ninh', 'tn'],
+              'An Giang': ['an giang', 'ag'],
+              'Bình Thuận': ['bình thuận', 'binh thuan', 'bth'],
+              'Vĩnh Long': ['vĩnh long', 'vinh long', 'vl'],
+              'Bình Dương': ['bình dương', 'binh duong', 'bd'],
+              'Trà Vinh': ['trà vinh', 'tra vinh', 'tv'],
+              'Long An': ['long an', 'la'],
+              'Bình Phước': ['bình phước', 'binh phuoc', 'bp'],
+              'Hậu Giang': ['hậu giang', 'hau giang', 'hg'],
+              'Tiền Giang': ['tiền giang', 'tien giang', 'tg'],
+              'Kiên Giang': ['kiên giang', 'kien giang', 'kg'],
+              'Đà Lạt': ['đà lạt', 'da lat', 'dl'],
+            };
+
             static const _verified07122026 = {
               'Cà Mau': [
                 {'giai': 'G8', 'so': '74', 'gia': '100k'},
@@ -267,6 +291,9 @@ jobs:
             String _dateDash(DateTime d) =>
                 '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
 
+            String _dateSlash(DateTime d) =>
+                '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
             int _numFrom(int seed, int digits) {
               final mod = switch (digits) {
                 2 => 100,
@@ -308,101 +335,168 @@ jobs:
             }
 
             String? _matchPrizeKey(String rawLabel) {
-              final u = rawLabel.toUpperCase().trim();
-              if (u == 'G8' || u.contains('GIẢI 8') || u.contains('GIẢI TÁM')) return 'G8';
-              if (u == 'G7' || u.contains('GIẢI 7') || u.contains('GIẢI BẢY')) return 'G7';
-              if (u == 'G6' || u.contains('GIẢI 6') || u.contains('GIẢI SÁU')) return 'G6';
-              if (u == 'G5' || u.contains('GIẢI 5') || u.contains('GIẢI NĂM')) return 'G5';
-              if (u == 'G4' || u.contains('GIẢI 4') || u.contains('GIẢI TƯ')) return 'G4';
-              if (u == 'G3' || u.contains('GIẢI 3') || u.contains('GIẢI BA')) return 'G3';
-              if (u == 'G2' || u.contains('GIẢI 2') || u.contains('GIẢI NHÌ')) return 'G2';
-              if (u == 'G1' || u.contains('GIẢI 1') || u.contains('GIẢI NHẤT')) return 'G1';
-              if (u == 'ĐB' || u == 'DB' || u.contains('ĐẶC BIỆT')) return 'ĐB';
+              final u = rawLabel.toUpperCase().replaceAll(RegExp(r'[^A-ZÀ-Ỹ0-9]'), ' ').trim();
+              if (u == 'G8' || u == '8' || u.contains('GIẢI 8') || u.contains('GIẢI TÁM')) return 'G8';
+              if (u == 'G7' || u == '7' || u.contains('GIẢI 7') || u.contains('GIẢI BẢY')) return 'G7';
+              if (u == 'G6' || u == '6' || u.contains('GIẢI 6') || u.contains('GIẢI SÁU')) return 'G6';
+              if (u == 'G5' || u == '5' || u.contains('GIẢI 5') || u.contains('GIẢI NĂM')) return 'G5';
+              if (u == 'G4' || u == '4' || u.contains('GIẢI 4') || u.contains('GIẢI TƯ')) return 'G4';
+              if (u == 'G3' || u == '3' || u.contains('GIẢI 3') || u.contains('GIẢI BA')) return 'G3';
+              if (u == 'G2' || u == '2' || u.contains('GIẢI 2') || u.contains('GIẢI NHÌ')) return 'G2';
+              if (u == 'G1' || u == '1' || u.contains('GIẢI 1') || u.contains('GIẢI NHẤT')) return 'G1';
+              if (u == 'ĐB' || u == 'DB' || u == 'ĐẶC BIỆT' || u.contains('ĐẶC BIỆT')) return 'ĐB';
               return null;
             }
 
-            List? _extractFromDocument(String htmlBody, DateTime d, String station) {
+            bool _matchesStationText(String text, String station) {
+              final t = text.toLowerCase();
+              final aliases = _stationAliases[station] ?? [station.toLowerCase()];
+              for (final a in aliases) {
+                if (a.length <= 3) {
+                  if (RegExp(r'(?:^|[^a-zà-ỹ0-9])' + RegExp.escape(a) + r'(?:$|[^a-zà-ỹ0-9])').hasMatch(t)) {
+                    return true;
+                  }
+                } else if (t.contains(a)) {
+                  return true;
+                }
+              }
+              return false;
+            }
+
+            List<String> _extractPrizeNumbers(String rawText, String prizeKey) {
+              final cleaned = rawText
+                  .replaceAll(RegExp(r'\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}'), ' ')
+                  .replaceAll(RegExp(r'\\b(19|20)\\d{2}\\b'), ' ');
+
+              final expectedLengths = switch (prizeKey) {
+                'G8' => [2],
+                'G7' => [3],
+                'G6' || 'G5' => [4],
+                'G4' || 'G3' || 'G2' || 'G1' => [5],
+                'ĐB' => [6, 5],
+                _ => [2, 3, 4, 5, 6],
+              };
+
+              final tokens = RegExp(r'\\b\\d{2,6}\\b')
+                  .allMatches(cleaned)
+                  .map((m) => m.group(0)!)
+                  .toList();
+
+              final filtered = tokens.where((tok) => expectedLengths.contains(tok.length)).toList();
+              return filtered.isNotEmpty ? filtered : tokens;
+            }
+
+            List? _extractFromDocument(String htmlBody, DateTime d, String station, {bool requireDate = false}) {
               final doc = html_parser.parse(htmlBody);
               final tables = doc.querySelectorAll('table');
               if (tables.isEmpty) return null;
 
-              final dateSlash =
-                  '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+              final dateSlash = _dateSlash(d);
               final dateDash = _dateDash(d);
-              final stationLower = station.toLowerCase();
-              final stationShort = stationLower.replaceAll('tp. ', '').replaceAll('tỉnh ', '').trim();
+
+              List? bestRows;
+              var bestScore = -1;
 
               for (final tbl in tables) {
-                final text = tbl.text.replaceAll(RegExp(r'\\s+'), ' ').toLowerCase();
-                final matchDate = text.contains(dateSlash) || text.contains(dateDash);
-                final matchStation = text.contains(stationLower) || text.contains(stationShort);
-                if (tables.length > 1 && !matchDate && !matchStation) continue;
+                final parentText = tbl.parent?.text ?? '';
+                final prevText = tbl.previousElementSibling?.text ?? '';
+                final contextText = '$prevText $parentText ${tbl.text}'.replaceAll(RegExp(r'\\s+'), ' ').toLowerCase();
+                final hasDate = contextText.contains(dateSlash) || contextText.contains(dateDash);
+                if (requireDate && !hasDate) continue;
 
                 final rows = tbl.querySelectorAll('tr');
-                if (rows.isEmpty) continue;
+                if (rows.length < 5) continue;
 
                 int stationColIdx = -1;
-                final headers = rows.first.querySelectorAll('th, td');
-                for (var c = 0; c < headers.length; c++) {
-                  final hText = headers[c].text.toLowerCase();
-                  if (hText.contains(stationLower) || hText.contains(stationShort)) {
-                    stationColIdx = c;
-                    break;
+                for (var rIdx = 0; rIdx < rows.length && rIdx < 3; rIdx++) {
+                  final cells = rows[rIdx].querySelectorAll('th, td');
+                  for (var c = 0; c < cells.length; c++) {
+                    if (_matchesStationText(cells[c].text, station)) {
+                      stationColIdx = c;
+                      break;
+                    }
                   }
+                  if (stationColIdx != -1) break;
                 }
 
                 final prizeData = {
-                  'G8': [],
-                  'G7': [],
-                  'G6': [],
-                  'G5': [],
-                  'G4': [],
-                  'G3': [],
-                  'G2': [],
-                  'G1': [],
-                  'ĐB': [],
+                  'G8': <String>[],
+                  'G7': <String>[],
+                  'G6': <String>[],
+                  'G5': <String>[],
+                  'G4': <String>[],
+                  'G3': <String>[],
+                  'G2': <String>[],
+                  'G1': <String>[],
+                  'ĐB': <String>[],
                 };
 
                 for (final tr in rows) {
                   final cells = tr.querySelectorAll('td, th');
                   if (cells.length < 2) continue;
-                  final key = _matchPrizeKey(cells.first.text);
+
+                  String? key;
+                  var labelCellIdx = 0;
+                  for (var idx = 0; idx < cells.length && idx <= 2; idx++) {
+                    final k = _matchPrizeKey(cells[idx].text);
+                    if (k != null) {
+                      key = k;
+                      labelCellIdx = idx;
+                      break;
+                    }
+                  }
                   if (key == null) continue;
 
-                  final targetCellText = (stationColIdx > 0 && stationColIdx < cells.length)
-                      ? cells[stationColIdx].text
-                      : cells.sublist(1).join(' ');
+                  String targetCellText;
+                  if (stationColIdx > 0 && stationColIdx < cells.length) {
+                    targetCellText = cells[stationColIdx].text;
+                  } else if (stationColIdx == 0 && cells.length > 1) {
+                    targetCellText = cells.sublist(1).join(' ');
+                  } else {
+                    final dataCells = cells.asMap().entries.where((e) => e.key != labelCellIdx).map((e) => e.value.text);
+                    targetCellText = dataCells.join(' ');
+                  }
 
-                  final numbers = RegExp(r'\\b\\d{2,6}\\b')
-                      .allMatches(targetCellText)
-                      .map((m) => m.group(0)!)
-                      .toList();
-
+                  final numbers = _extractPrizeNumbers(targetCellText, key);
                   if (numbers.isNotEmpty) {
                     prizeData[key] = numbers;
                   }
                 }
 
-                if (prizeData['G8']!.isNotEmpty && prizeData['ĐB']!.isNotEmpty) {
-                  final g4List = prizeData['G4']!;
-                  final g4Formatted = g4List.length > 4
-                      ? '${g4List.sublist(0, 4).join(' • ')} •\\n${g4List.sublist(4).join(' • ')}'
-                      : g4List.join(' • ');
+                var matchedPrizeCount = 0;
+                for (final k in ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'ĐB']) {
+                  if (prizeData[k]!.isNotEmpty) matchedPrizeCount++;
+                }
 
-                  return [
-                    {'giai': 'G8', 'so': prizeData['G8']!.join(' • '), 'gia': '100k'},
-                    {'giai': 'G7', 'so': prizeData['G7']!.join(' • '), 'gia': '200k'},
-                    {'giai': 'G6', 'so': prizeData['G6']!.join(' • '), 'gia': '400k'},
-                    {'giai': 'G5', 'so': prizeData['G5']!.join(' • '), 'gia': '1tr'},
-                    {'giai': 'G4', 'so': g4Formatted, 'gia': '3tr'},
-                    {'giai': 'G3', 'so': prizeData['G3']!.join(' • '), 'gia': '10tr'},
-                    {'giai': 'G2', 'so': prizeData['G2']!.join(' • '), 'gia': '15tr'},
-                    {'giai': 'G1', 'so': prizeData['G1']!.join(' • '), 'gia': '30tr'},
-                    {'giai': 'ĐB', 'so': prizeData['ĐB']!.join(' • '), 'gia': '2 tỷ'},
-                  ];
+                if (matchedPrizeCount >= 6 && prizeData['ĐB']!.isNotEmpty) {
+                  var score = matchedPrizeCount * 10;
+                  if (hasDate) score += 30;
+                  if (stationColIdx > 0) score += 25;
+                  if (_matchesStationText(contextText, station)) score += 15;
+
+                  if (score > bestScore) {
+                    bestScore = score;
+                    final g4List = prizeData['G4']!;
+                    final g4Formatted = g4List.length > 4
+                        ? '${g4List.sublist(0, 4).join(' • ')} •\\n${g4List.sublist(4).join(' • ')}'
+                        : g4List.join(' • ');
+
+                    bestRows = [
+                      {'giai': 'G8', 'so': prizeData['G8']!.join(' • '), 'gia': '100k'},
+                      {'giai': 'G7', 'so': prizeData['G7']!.join(' • '), 'gia': '200k'},
+                      {'giai': 'G6', 'so': prizeData['G6']!.join(' • '), 'gia': '400k'},
+                      {'giai': 'G5', 'so': prizeData['G5']!.join(' • '), 'gia': '1tr'},
+                      {'giai': 'G4', 'so': g4Formatted, 'gia': '3tr'},
+                      {'giai': 'G3', 'so': prizeData['G3']!.join(' • '), 'gia': '10tr'},
+                      {'giai': 'G2', 'so': prizeData['G2']!.join(' • '), 'gia': '15tr'},
+                      {'giai': 'G1', 'so': prizeData['G1']!.join(' • '), 'gia': '30tr'},
+                      {'giai': 'ĐB', 'so': prizeData['ĐB']!.join(' • '), 'gia': '2 tỷ'},
+                    ];
+                  }
                 }
               }
-              return null;
+
+              return bestRows;
             }
 
             Future<void> _fetchFromXsmnMobi() async {
@@ -437,7 +531,8 @@ jobs:
                       .timeout(const Duration(seconds: 10));
 
                   if (response.statusCode == 200 && response.body.isNotEmpty) {
-                    final parsed = _extractFromDocument(response.body, _date, _station);
+                    final strictDate = url.contains(dateDash);
+                    final parsed = _extractFromDocument(response.body, _date, _station, requireDate: strictDate);
                     if (parsed != null) {
                       foundRows = parsed;
                       hasLive = true;
@@ -544,7 +639,7 @@ jobs:
                             IconButton(
                               onPressed: () => _showInfoDialog(
                                 'Cài đặt & Thông tin',
-                                'DÒ SỐ v7.4 • Nguồn xsmn.mobi\\nVIP COFFEE – Liên hệ QC: 0819914199',
+                                'DÒ SỐ v7.5 • Nguồn xsmn.mobi\\nVIP COFFEE – Liên hệ QC: 0819914199',
                               ),
                               icon: const Icon(Icons.settings, color: Colors.white70),
                             ),
