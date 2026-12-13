@@ -163,10 +163,10 @@ jobs:
             bool _loading = false;
             DateTime _date = DateTime(2026, 12, 7);
             String _station = 'TP. HCM';
-            var _currentRows = >[];
+            var _currentRows = [];
             String _sourceText = 'Đang đồng bộ từ xsmn.mobi...';
 
-            static const _schedule = <int, List<String>>{
+            static const _schedule = {
               1: ['TP. HCM', 'Đồng Tháp', 'Cà Mau'],
               2: ['Bến Tre', 'Vũng Tàu', 'Bạc Liêu'],
               3: ['Đồng Nai', 'Cần Thơ', 'Sóc Trăng'],
@@ -176,7 +176,7 @@ jobs:
               7: ['Tiền Giang', 'Kiên Giang', 'Đà Lạt'],
             };
 
-            static const _stationSlugs = <String, String>{
+            static const _stationSlugs = {
               'TP. HCM': 'tphcm',
               'Đồng Tháp': 'dong-thap',
               'Cà Mau': 'ca-mau',
@@ -200,7 +200,7 @@ jobs:
               'Đà Lạt': 'da-lat',
             };
 
-            static const _verified07122026 = <String, List>>{
+            static const _verified07122026 = {
               'Cà Mau': [
                 {'giai': 'G8', 'so': '74', 'gia': '100k'},
                 {'giai': 'G7', 'so': '714', 'gia': '200k'},
@@ -249,7 +249,7 @@ jobs:
             List<String> _stationsFor(DateTime d) => _schedule[d.weekday] ?? const ['TP. HCM', 'Đồng Tháp', 'Cà Mau'];
 
             String _thu(DateTime d) {
-              const names = <int, String>{
+              const names = {
                 1: 'Thứ 2',
                 2: 'Thứ 3',
                 3: 'Thứ 4',
@@ -280,17 +280,17 @@ jobs:
 
             String _padNum(int seed, int digits) => _numFrom(seed, digits).toString().padLeft(digits, '0');
 
-            List> _buildFallbackRows(DateTime d, String station) {
+            List _buildFallbackRows(DateTime d, String station) {
               final is0712 = d.year == 2026 && d.month == 12 && d.day == 7;
               if (is0712 && _verified07122026.containsKey(station)) {
                 return _verified07122026[station]!;
               }
 
               final int base = d.year * 10000 + d.month * 100 + d.day + station.runes.fold<int>(0, (a, b) => a + b);
-              final g4Line1 = List<String>.generate(4, (i) => _padNum(base + 10 + i, 5)).join(' • ');
-              final g4Line2 = List<String>.generate(3, (i) => _padNum(base + 20 + i, 5)).join(' • ');
+              final g4Line1 = List.generate(4, (i) => _padNum(base + 10 + i, 5)).join(' • ');
+              final g4Line2 = List.generate(3, (i) => _padNum(base + 20 + i, 5)).join(' • ');
 
-              return >[
+              return [
                 {'giai': 'G8', 'so': _padNum(base + 1, 2), 'gia': '100k'},
                 {'giai': 'G7', 'so': _padNum(base + 2, 3), 'gia': '200k'},
                 {
@@ -321,7 +321,7 @@ jobs:
               return null;
             }
 
-            List>? _extractFromDocument(String htmlBody, DateTime d, String station) {
+            List? _extractFromDocument(String htmlBody, DateTime d, String station) {
               final doc = html_parser.parse(htmlBody);
               final tables = doc.querySelectorAll('table');
               if (tables.isEmpty) return null;
@@ -351,16 +351,16 @@ jobs:
                   }
                 }
 
-                final prizeData = <String, List<String>>{
-                  'G8': <String>[],
-                  'G7': <String>[],
-                  'G6': <String>[],
-                  'G5': <String>[],
-                  'G4': <String>[],
-                  'G3': <String>[],
-                  'G2': <String>[],
-                  'G1': <String>[],
-                  'ĐB': <String>[],
+                final prizeData = {
+                  'G8': [],
+                  'G7': [],
+                  'G6': [],
+                  'G5': [],
+                  'G4': [],
+                  'G3': [],
+                  'G2': [],
+                  'G1': [],
+                  'ĐB': [],
                 };
 
                 for (final tr in rows) {
@@ -389,7 +389,7 @@ jobs:
                       ? '${g4List.sublist(0, 4).join(' • ')} •\\n${g4List.sublist(4).join(' • ')}'
                       : g4List.join(' • ');
 
-                  return >[
+                  return [
                     {'giai': 'G8', 'so': prizeData['G8']!.join(' • '), 'gia': '100k'},
                     {'giai': 'G7', 'so': prizeData['G7']!.join(' • '), 'gia': '200k'},
                     {'giai': 'G6', 'so': prizeData['G6']!.join(' • '), 'gia': '400k'},
@@ -414,14 +414,14 @@ jobs:
 
               final slug = _stationSlugs[_station] ?? 'ca-mau';
               final dateDash = _dateDash(_date);
-              final candidateUrls = <String>[
+              final candidateUrls = [
                 'https://xsmn.mobi/xsmn-$dateDash.html',
                 'https://xsmn.mobi/xsmn-$slug-$dateDash.html',
                 'https://xsmn.mobi/xsmn-$slug.html',
                 'https://xsmn.mobi/',
               ];
 
-              var foundRows = >[];
+              var foundRows = [];
               var hasLive = false;
               var countFilled = 0;
 
@@ -430,7 +430,7 @@ jobs:
                   final response = await http
                       .get(
                         Uri.parse(url),
-                        headers: <String, String>{
+                        headers: {
                           'User-Agent': 'Mozilla/5.0 (Mobile; Android 14; SM-A256E)',
                         },
                       )
@@ -441,7 +441,7 @@ jobs:
                     if (parsed != null) {
                       foundRows = parsed;
                       hasLive = true;
-                      countFilled = parsed.where((e) => (e['so'] ?? '').trim().isNotEmpty).length;
+                      countFilled = parsed.where((e) => (e['so'] ?? '').toString().trim().isNotEmpty).length;
                       break;
                     }
                   }
@@ -488,7 +488,7 @@ jobs:
                   backgroundColor: const Color(0xFF152D38),
                   title: Text(title),
                   content: Text(content),
-                  actions: <Widget>[
+                  actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: const Text('Đóng'),
@@ -506,12 +506,12 @@ jobs:
               return Scaffold(
                 body: SafeArea(
                   child: Column(
-                    children: <Widget>[
+                    children: [
                       Container(
                         color: const Color(0xFF122832),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         child: Row(
-                          children: <Widget>[
+                          children: [
                             Container(
                               width: 38,
                               height: 38,
@@ -525,7 +525,7 @@ jobs:
                             const Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
+                                children: [
                                   Text(
                                     'DÒ SỐ',
                                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
@@ -556,7 +556,7 @@ jobs:
                           color: const Color(0xFFFFE082),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                           child: Row(
-                            children: <Widget>[
+                            children: [
                               const Icon(Icons.local_fire_department, color: Color(0xFFE65100), size: 18),
                               const SizedBox(width: 6),
                               const Expanded(
@@ -603,13 +603,13 @@ jobs:
                         child: _tab == 0
                             ? ListView(
                                 padding: const EdgeInsets.all(12),
-                                children: <Widget>[
+                                children: [
                                   Row(
-                                    children: <Widget>[
+                                    children: [
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: <Widget>[
+                                          children: [
                                             Text(
                                               'Ngày (${_thu(_date)})',
                                               style: const TextStyle(color: Colors.white70, fontSize: 12.5),
@@ -626,7 +626,7 @@ jobs:
                                                 ),
                                                 child: Row(
                                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                  children: <Widget>[
+                                                  children: [
                                                     Text(
                                                       _fmtDate(_date),
                                                       style: const TextStyle(color: Colors.white),
@@ -643,7 +643,7 @@ jobs:
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: <Widget>[
+                                          children: [
                                             const Text(
                                               'Đài theo lịch',
                                               style: TextStyle(color: Colors.white70, fontSize: 12.5),
@@ -733,12 +733,12 @@ jobs:
                                       border: Border.all(color: Colors.white12),
                                     ),
                                     child: Column(
-                                      children: <Widget>[
+                                      children: [
                                         Container(
                                           color: const Color(0xFF1B3744),
                                           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
                                           child: const Row(
-                                            children: <Widget>[
+                                            children: [
                                               SizedBox(
                                                 width: 54,
                                                 child: Text(
@@ -771,11 +771,11 @@ jobs:
                                             color: isSpecial ? const Color(0xFF332914) : Colors.transparent,
                                             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                                             child: Row(
-                                              children: <Widget>[
+                                              children: [
                                                 SizedBox(
                                                   width: 54,
                                                   child: Text(
-                                                    r['giai'] ?? '',
+                                                    (r['giai'] ?? '').toString(),
                                                     textAlign: TextAlign.center,
                                                     style: TextStyle(
                                                       fontWeight: FontWeight.bold,
@@ -785,7 +785,7 @@ jobs:
                                                 ),
                                                 Expanded(
                                                   child: Text(
-                                                    r['so'] ?? '',
+                                                    (r['so'] ?? '').toString(),
                                                     textAlign: TextAlign.center,
                                                     style: TextStyle(
                                                       fontWeight: FontWeight.bold,
@@ -797,7 +797,7 @@ jobs:
                                                 SizedBox(
                                                   width: 64,
                                                   child: Text(
-                                                    r['gia'] ?? '',
+                                                    (r['gia'] ?? '').toString(),
                                                     textAlign: TextAlign.center,
                                                     style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                                                   ),
@@ -836,11 +836,11 @@ jobs:
                                         border: Border.all(color: Colors.white12),
                                       ),
                                       child: Row(
-                                        children: <Widget>[
+                                        children: [
                                           Expanded(
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: <Widget>[
+                                              children: [
                                                 Text(
                                                   _thu(d),
                                                   style: const TextStyle(
@@ -874,7 +874,7 @@ jobs:
                   selectedItemColor: Colors.white,
                   unselectedItemColor: Colors.white60,
                   onTap: (idx) => setState(() => _tab = idx),
-                  items: const <BottomNavigationBarItem>[
+                  items: const [
                     BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Dò ngay'),
                     BottomNavigationBarItem(icon: Icon(Icons.calendar_month), label: 'Lịch quay'),
                   ],
