@@ -239,7 +239,7 @@ jobs:
                 if (raw.isEmpty) {
                   _statusText = 'Đang chạy mượt trên $_selectedRegion. Nhập dãy số để kiểm tra.';
                 } else {
-                  _statusText = 'Đã nhận số "$raw" ($selectedRegion) — màn hình phản hồi bình thường.';
+                  _statusText = 'Đã nhận số "$raw" ($_selectedRegion) — màn hình phản hồi bình thường.';
                 }
               });
             }
