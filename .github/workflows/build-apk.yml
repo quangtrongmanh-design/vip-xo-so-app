@@ -155,7 +155,7 @@ jobs:
                     child: Text(
                       'Ứng dụng Dò số 7.0 đã khởi động thành công trên thiết bị!',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 18, fontWeight: bold),
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
