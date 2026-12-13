@@ -90,8 +90,8 @@ jobs:
                   applicationId "com.vip.xoso"
                   minSdkVersion 24
                   targetSdkVersion 36
-                  versionCode 7
-                  versionName "6.8"
+                  versionCode 8
+                  versionName "6.9"
               }
 
               buildTypes {
@@ -118,16 +118,13 @@ jobs:
           if [ -n "$CUSTOM_ICON" ] && [ -f "$CUSTOM_ICON" ]; then
             cp "$CUSTOM_ICON" assets/icon/app_icon.png
             USE_CUSTOM_ICON="true"
-            echo "Đã dùng icon XSMN từ file: $CUSTOM_ICON"
-          else
-            echo "Không tìm thấy file icon tải lên trong repo, giữ icon mặc định."
           fi
 
           cat << 'EOF' > pubspec.yaml
           name: vip_xo_so_app
           description: "Ứng dụng Dò số VIP COFFEE"
           publish_to: 'none'
-          version: 1.0.2+7
+          version: 1.0.2+8
 
           environment:
             sdk: '>=3.0.0 <4.0.0'
@@ -184,6 +181,9 @@ jobs:
                       </intent-filter>
                   </activity>
                   <meta-data
+                      android:name="io.flutter.embedding.android.EnableImpeller"
+                      android:value="false" />
+                  <meta-data
                       android:name="flutterEmbedding"
                       android:value="2" />
               </application>
@@ -191,17 +191,11 @@ jobs:
           EOF
 
           cat << 'EOF' > lib/main.dart
-          import 'dart:async';
           import 'package:flutter/material.dart';
 
           void main() {
-            runZonedGuarded(() {
-              WidgetsFlutterBinding.ensureInitialized();
-              FlutterError.onError = (FlutterErrorDetails details) {
-                FlutterError.presentError(details);
-              };
-              runApp(const XoSoTestApp());
-            }, (error, stackTrace) {});
+            WidgetsFlutterBinding.ensureInitialized();
+            runApp(const XoSoTestApp());
           }
 
           class XoSoTestApp extends StatelessWidget {
@@ -231,7 +225,7 @@ jobs:
           class _XoSoSafeHomePageState extends State<XoSoSafeHomePage> {
             final TextEditingController _ticketController = TextEditingController();
             String _selectedRegion = 'Miền Nam';
-            String _statusText = 'Chế độ kiểm tra khởi động ổn định (bản 6.8).';
+            String _statusText = 'Bản 6.9 (tắt Impeller) đã mở thành công.';
 
             @override
             void dispose() {
@@ -243,9 +237,9 @@ jobs:
               final raw = _ticketController.text.trim();
               setState(() {
                 if (raw.isEmpty) {
-                  _statusText = 'Ứng dụng đang chạy bình thường trên $_selectedRegion. Hãy nhập dãy số vé để kiểm tra.';
+                  _statusText = 'Đang chạy mượt trên $_selectedRegion. Nhập dãy số để kiểm tra.';
                 } else {
-                  _statusText = 'Đã nhận dãy số "$raw" cho khu vực $_selectedRegion — giao diện khởi động không bị văng.';
+                  _statusText = 'Đã nhận số "$raw" ($selectedRegion) — màn hình phản hồi bình thường.';
                 }
               });
             }
@@ -254,7 +248,7 @@ jobs:
             Widget build(BuildContext context) {
               return Scaffold(
                 appBar: AppBar(
-                  title: const Text('DÒ SỐ'),
+                  title: const Text('DÒ SỐ 6.9'),
                   backgroundColor: const Color(0xFFB71C1C),
                   foregroundColor: Colors.white,
                 ),
@@ -319,11 +313,19 @@ jobs:
           flutter pub get
           dart run flutter_launcher_icons || true
 
-      - name: Build file AAB phat hanh
-        run: flutter build appbundle --release
+      - name: Build file AAB va APK phat hanh
+        run: |
+          flutter build appbundle --release
+          flutter build apk --release
 
       - name: Tai file AAB ve
         uses: actions/upload-artifact@v4
         with:
           name: app-release-aab
           path: build/app/outputs/bundle/release/app-release.aab
+
+      - name: Tai file APK ve
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
