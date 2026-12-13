@@ -163,13 +163,13 @@ jobs:
             String _checkMsg = '';
 
             static const Map<int, List<String>> _schedule = {
-              DateTime.monday: ['TP. HCM', 'Đồng Tháp', 'Cà Mau'],
-              DateTime.tuesday: ['Bến Tre', 'Vũng Tàu', 'Bạc Liêu'],
-              DateTime.wednesday: ['Đồng Nai', 'Cần Thơ', 'Sóc Trăng'],
-              DateTime.thursday: ['Tây Ninh', 'An Giang', 'Bình Thuận'],
-              DateTime.friday: ['Vĩnh Long', 'Bình Dương', 'Trà Vinh'],
-              DateTime.saturday: ['TP. HCM', 'Long An', 'Bình Phước', 'Hậu Giang'],
-              DateTime.sunday: ['Tiền Giang', 'Kiên Giang', 'Đà Lạt'],
+              1: ['TP. HCM', 'Đồng Tháp', 'Cà Mau'],
+              2: ['Bến Tre', 'Vũng Tàu', 'Bạc Liêu'],
+              3: ['Đồng Nai', 'Cần Thơ', 'Sóc Trăng'],
+              4: ['Tây Ninh', 'An Giang', 'Bình Thuận'],
+              5: ['Vĩnh Long', 'Bình Dương', 'Trà Vinh'],
+              6: ['TP. HCM', 'Long An', 'Bình Phước', 'Hậu Giang'],
+              7: ['Tiền Giang', 'Kiên Giang', 'Đà Lạt'],
             };
 
             static const List> _prizes = [
@@ -196,10 +196,10 @@ jobs:
               super.dispose();
             }
 
-            List<String> _stationsFor(DateTime d) => _schedule[d.weekday] ?? ['TP. HCM', 'Đồng Tháp', 'Cà Mau'];
+            List<String> _stationsFor(DateTime d) => _schedule[d.weekday] ?? const ['TP. HCM', 'Đồng Tháp', 'Cà Mau'];
 
             String _thu(DateTime d) {
-              const names = {
+              const names = <int, String>{
                 1: 'Thứ 2',
                 2: 'Thứ 3',
                 3: 'Thứ 4',
@@ -475,14 +475,14 @@ jobs:
                                                 SizedBox(
                                                   width: 54,
                                                   child: Text(
-                                                    r['giai']!,
+                                                    r['giai'] ?? '',
                                                     textAlign: TextAlign.center,
                                                     style: TextStyle(fontWeight: FontWeight.bold, color: db ? const Color(0xFFFF7043) : Colors.white),
                                                   ),
                                                 ),
                                                 Expanded(
                                                   child: Text(
-                                                    r['so']!,
+                                                    r['so'] ?? '',
                                                     textAlign: TextAlign.center,
                                                     style: TextStyle(
                                                       fontWeight: FontWeight.bold,
@@ -493,7 +493,7 @@ jobs:
                                                 ),
                                                 SizedBox(
                                                   width: 64,
-                                                  child: Text(r['gia']!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+                                                  child: Text(r['gia'] ?? '', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
                                                 ),
                                               ],
                                             ),
