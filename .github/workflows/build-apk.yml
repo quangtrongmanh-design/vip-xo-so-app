@@ -190,6 +190,125 @@ jobs:
           </manifest>
           EOF
 
+          cat << 'EOF' > lib/main.dart
+          import 'dart:async';
+          import 'package:flutter/material.dart';
+
+          void main() {
+            runZonedGuarded(() {
+              WidgetsFlutterBinding.ensureInitialized();
+              FlutterError.onError = (FlutterErrorDetails details) {
+                FlutterError.presentError(details);
+              };
+              runApp(const XoSoTestApp());
+            }, (error, stackTrace) {});
+          }
+
+          class XoSoTestApp extends StatelessWidget {
+            const XoSoTestApp({super.key});
+
+            @override
+            Widget build(BuildContext context) {
+              return MaterialApp(
+                debugShowCheckedModeBanner: false,
+                title: 'Dò số',
+                theme: ThemeData(
+                  colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB71C1C)),
+                  useMaterial3: true,
+                ),
+                home: const XoSoSafeHomePage(),
+              );
+            }
+          }
+
+          class XoSoSafeHomePage extends StatefulWidget {
+            const XoSoSafeHomePage({super.key});
+
+            @override
+            State<XoSoSafeHomePage> createState() => _XoSoSafeHomePageState();
+          }
+
+          class _XoSoSafeHomePageState extends State<XoSoSafeHomePage> {
+            final TextEditingController _ticketController = TextEditingController();
+            String _selectedRegion = 'Miền Nam';
+            String _statusText = 'Chế độ kiểm tra khởi động ổn định (bản 6.8).';
+
+            @override
+            void dispose() {
+              _ticketController.dispose();
+              super.dispose();
+            }
+
+            void _checkTicket() {
+              final raw = _ticketController.text.trim();
+              setState(() {
+                if (raw.isEmpty) {
+                  _statusText = 'Ứng dụng đang chạy bình thường trên $_selectedRegion. Hãy nhập dãy số vé để kiểm tra.';
+                } else {
+                  _statusText = 'Đã nhận dãy số "$raw" cho khu vực $_selectedRegion — giao diện khởi động không bị văng.';
+                }
+              });
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              return Scaffold(
+                appBar: AppBar(
+                  title: const Text('DÒ SỐ'),
+                  backgroundColor: const Color(0xFFB71C1C),
+                  foregroundColor: Colors.white,
+                ),
+                body: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        value: _selectedRegion,
+                        decoration: const InputDecoration(
+                          labelText: 'Chọn khu vực',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'Miền Nam', child: Text('Miền Nam')),
+                          DropdownMenuItem(value: 'Miền Trung', child: Text('Miền Trung')),
+                          DropdownMenuItem(value: 'Miền Bắc', child: Text('Miền Bắc')),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() => _selectedRegion = value);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _ticketController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Nhập số vé dò thử',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: _checkTicket,
+                        child: const Text('Dò kết quả ngay'),
+                      ),
+                      const SizedBox(height: 16),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(_statusText),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+          }
+          EOF
+
       - name: Khoi phuc Keystore tu Secrets
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > upload-keystore.jks
