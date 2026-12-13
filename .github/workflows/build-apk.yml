@@ -31,11 +31,10 @@ jobs:
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > upload-keystore.jks
 
-      - name: Prepare Project & Code
+      - name: Prepare Project & Gradle
         run: |
           rm -rf android test pubspec.yaml
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
-
           cp upload-keystore.jks android/upload-keystore.jks
 
           cat << 'EOF' > android/key.properties
@@ -54,7 +53,6 @@ jobs:
               gradle_path = Path("android/app/build.gradle.kts")
 
           text = gradle_path.read_text(encoding="utf-8")
-
           signing_block = """
           def keystoreProperties = new Properties()
           def keystorePropertiesFile = rootProject.file("key.properties")
@@ -62,7 +60,6 @@ jobs:
               keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
           }
           """
-
           text = re.sub(r'(plugins\s*\{.*?\n\})', r'\1\n' + signing_block, text, count=1, flags=re.DOTALL)
           text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
           text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
@@ -70,7 +67,6 @@ jobs:
           text = text.replace("versionCode flutter.versionCode", "versionCode 10")
           text = text.replace('versionName = flutter.versionName', 'versionName = "7.1"')
           text = text.replace('versionName flutter.versionName', 'versionName "7.1"')
-
           text = re.sub(
               r'release\s*\{.*?signingConfig\s*=?\s*signingConfigs\.debug\s*\}',
               """release {
@@ -90,7 +86,6 @@ jobs:
               count=1,
               flags=re.DOTALL,
           )
-
           gradle_path.write_text(text, encoding="utf-8")
           PYEOF
 
@@ -114,6 +109,8 @@ jobs:
             uses-material-design: true
           EOF
 
+      - name: Write XoSo App Code
+        run: |
           cat << 'EOF' > lib/main.dart
           import 'dart:async';
           import 'package:flutter/material.dart';
@@ -122,9 +119,7 @@ jobs:
           void main() {
             runZonedGuarded(() async {
               WidgetsFlutterBinding.ensureInitialized();
-              await SystemChrome.setPreferredOrientations([
-                DeviceOrientation.portraitUp,
-              ]);
+              await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
               runApp(const XoSoVipApp());
             }, (error, stack) {});
           }
@@ -159,10 +154,15 @@ jobs:
           }
 
           class _XoSoMainShellState extends State<XoSoMainShell> {
-            int _currentTab = 0;
-            bool _showPromoBanner = true;
+            int _tab = 0;
+            bool _showBanner = true;
+            DateTime _date = DateTime(2026, 12, 7);
+            late String _station;
+            final TextEditingController _ticketCtrl = TextEditingController();
+            String _note = 'Lịch chuẩn XSMN • Đủ 9/9 giải';
+            String _checkMsg = '';
 
-            static const Map<int, List<String>> _xsmnSchedule = {
+            static const Map<int, List<String>> _schedule = {
               DateTime.monday: ['TP. HCM', 'Đồng Tháp', 'Cà Mau'],
               DateTime.tuesday: ['Bến Tre', 'Vũng Tàu', 'Bạc Liêu'],
               DateTime.wednesday: ['Đồng Nai', 'Cần Thơ', 'Sóc Trăng'],
@@ -172,568 +172,390 @@ jobs:
               DateTime.sunday: ['Tiền Giang', 'Kiên Giang', 'Đà Lạt'],
             };
 
-            static const List> _prizeTemplate = [
-              {'giai': 'G8', 'so': '74', 'triGia': '100k'},
-              {'giai': 'G7', 'so': '714', 'triGia': '200k'},
-              {'giai': 'G6', 'so': '8810 • 9337 • 3980', 'triGia': '400k'},
-              {'giai': 'G5', 'so': '2667', 'triGia': '1tr'},
-              {
-                'giai': 'G4',
-                'so': '19852 • 26320 • 29027 • 97784 •\n05172 • 80612 • 55049',
-                'triGia': '3tr',
-              },
-              {'giai': 'G3', 'so': '87494 • 84028', 'triGia': '10tr'},
-              {'giai': 'G2', 'so': '61044', 'triGia': '15tr'},
-              {'giai': 'G1', 'so': '21292', 'triGia': '30tr'},
-              {'giai': 'ĐB', 'so': '818412', 'triGia': '2 tỷ'},
+            static const List> _prizes = [
+              {'giai': 'G8', 'so': '74', 'gia': '100k'},
+              {'giai': 'G7', 'so': '714', 'gia': '200k'},
+              {'giai': 'G6', 'so': '8810 • 9337 • 3980', 'gia': '400k'},
+              {'giai': 'G5', 'so': '2667', 'gia': '1tr'},
+              {'giai': 'G4', 'so': '19852 • 26320 • 29027 • 97784 •\n05172 • 80612 • 55049', 'gia': '3tr'},
+              {'giai': 'G3', 'so': '87494 • 84028', 'gia': '10tr'},
+              {'giai': 'G2', 'so': '61044', 'gia': '15tr'},
+              {'giai': 'G1', 'so': '21292', 'gia': '30tr'},
+              {'giai': 'ĐB', 'so': '818412', 'gia': '2 tỷ'},
             ];
-
-            DateTime _selectedDate = DateTime(2026, 12, 7);
-            late String _selectedStation;
-            final TextEditingController _ticketInputController = TextEditingController();
-            String _infoNote = 'Đã trích xuất đủ 9/9 giải chuẩn lịch XSMN';
-            String _ticketCheckMessage = '';
 
             @override
             void initState() {
               super.initState();
-              final stations = _stationsForDate(_selectedDate);
-              _selectedStation = stations.first;
+              _station = _stationsFor(_date).first;
             }
 
             @override
             void dispose() {
-              _ticketInputController.dispose();
+              _ticketCtrl.dispose();
               super.dispose();
             }
 
-            List<String> _stationsForDate(DateTime date) {
-              return _xsmnSchedule[date.weekday] ?? ['TP. HCM', 'Đồng Tháp', 'Cà Mau'];
+            List<String> _stationsFor(DateTime d) => _schedule[d.weekday] ?? ['TP. HCM', 'Đồng Tháp', 'Cà Mau'];
+
+            String _thu(DateTime d) {
+              const names = {
+                1: 'Thứ 2',
+                2: 'Thứ 3',
+                3: 'Thứ 4',
+                4: 'Thứ 5',
+                5: 'Thứ 6',
+                6: 'Thứ 7',
+                7: 'Chủ Nhật',
+              };
+              return names[d.weekday] ?? 'Thứ 2';
             }
 
-            String _weekdayLabel(DateTime date) {
-              switch (date.weekday) {
-                case DateTime.monday:
-                  return 'Thứ 2';
-                case DateTime.tuesday:
-                  return 'Thứ 3';
-                case DateTime.wednesday:
-                  return 'Thứ 4';
-                case DateTime.thursday:
-                  return 'Thứ 5';
-                case DateTime.friday:
-                  return 'Thứ 6';
-                case DateTime.saturday:
-                  return 'Thứ 7';
-                default:
-                  return 'Chủ Nhật';
-              }
-            }
-
-            String _formatDate(DateTime date) {
-              final d = date.day.toString().padLeft(2, '0');
-              final m = date.month.toString().padLeft(2, '0');
-              final y = date.year.toString();
-              return '$d / $m / $y';
-            }
+            String _fmtDate(DateTime d) =>
+                '${d.day.toString().padLeft(2, '0')} / ${d.month.toString().padLeft(2, '0')} / ${d.year}';
 
             Future<void> _pickDate() async {
               final picked = await showDatePicker(
                 context: context,
-                initialDate: _selectedDate,
+                initialDate: _date,
                 firstDate: DateTime(2020, 1, 1),
                 lastDate: DateTime(2030, 12, 31),
               );
               if (picked != null) {
-                final stations = _stationsForDate(picked);
+                final list = _stationsFor(picked);
                 setState(() {
-                  _selectedDate = picked;
-                  if (!stations.contains(_selectedStation)) {
-                    _selectedStation = stations.first;
-                  }
-                  _infoNote = 'Lịch ngày ${_weekdayLabel(picked)} ${_formatDate(picked)} • $_selectedStation';
+                  _date = picked;
+                  if (!list.contains(_station)) _station = list.first;
+                  _note = '${_thu(picked)} ${_fmtDate(picked)} • $_station';
                 });
               }
             }
 
-            void _runCheck() {
-              final ticket = _ticketInputController.text.trim();
+            void _doSo() {
+              final v = _ticketCtrl.text.trim();
               setState(() {
-                _infoNote = 'Kết quả $_selectedStation • ${_weekdayLabel(_selectedDate)} ${_formatDate(_selectedDate)}';
-                if (ticket.isEmpty) {
-                  _ticketCheckMessage = 'Đang hiển thị bảng giải đầy đủ của $_selectedStation.';
+                _note = '$_station • ${_thu(_date)} ${_fmtDate(_date)}';
+                if (v.isEmpty) {
+                  _checkMsg = 'Đang hiển thị bảng giải đài $_station.';
                 } else {
-                  final hitSpecial = '818412'.endsWith(ticket);
-                  _ticketCheckMessage = hitSpecial
-                      ? 'Trùng đuôi giải Đặc Biệt (818412) cho vé "$ticket" — hãy đối chiếu kỹ toàn bộ vé!'
-                      : 'Chưa khớp đuôi Đặc Biệt với dãy "$ticket" tại đài $_selectedStation.';
+                  _checkMsg = '818412'.endsWith(v)
+                      ? 'Trùng đuôi ĐB (818412) cho số "$v" — hãy dò kỹ toàn bộ tờ vé!'
+                      : 'Chưa khớp đuôi ĐB với số "$v" tại đài $_station.';
                 }
               });
             }
 
-            void _openSettingsDialog() {
+            void _showDialogText(String title, String body) {
               showDialog<void>(
                 context: context,
                 builder: (ctx) => AlertDialog(
-                  title: const Text('Thông tin ứng dụng'),
-                  content: const Text(
-                    'DÒ SỐ v7.1 Pro\n'
-                    'Lịch chuẩn XSMN • VIP COFFEE\n'
-                    'Liên hệ QC: 0819914199',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Đóng'),
-                    ),
-                  ],
+                  title: Text(title),
+                  content: Text(body),
+                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng'))],
                 ),
-              );
-            }
-
-            void _openContactDialog() {
-              showDialog<void>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('VIP COFFEE — Liên hệ QC'),
-                  content: const Text('Số điện thoại liên hệ: 0819914199'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Đóng'),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            Widget _buildHeader() {
-              return Container(
-                color: const Color(0xFF142830),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD32F2F),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(Icons.confirmation_number, color: Colors.white, size: 22),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'DÒ SỐ',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
-                          Text(
-                            'v7.1 Pro • Lịch chuẩn XSMN',
-                            style: TextStyle(fontSize: 12, color: Colors.white70),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: _runCheck,
-                      icon: const Icon(Icons.refresh, color: Colors.white70),
-                      tooltip: 'Làm mới',
-                    ),
-                    IconButton(
-                      onPressed: _openSettingsDialog,
-                      icon: const Icon(Icons.settings, color: Colors.white70),
-                      tooltip: 'Cài đặt',
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            Widget _buildPromoBanner() {
-              if (!_showPromoBanner) return const SizedBox.shrink();
-              return Container(
-                color: const Color(0xFFFFE082),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                child: Row(
-                  children: [
-                    const Icon(Icons.local_fire_department, color: Color(0xFFD84315), size: 18),
-                    const SizedBox(width: 6),
-                    const Expanded(
-                      child: Text(
-                        'VIP COFFEE – Liên hệ QC: 0819914199',
-                        style: TextStyle(
-                          color: Color(0xFF1B1B1B),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12.5,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    InkWell(
-                      onTap: _openContactDialog,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFB300),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Text(
-                          'LIÊN HỆ',
-                          style: TextStyle(
-                            color: Colors.black,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    InkWell(
-                      onTap: () => setState(() => _showPromoBanner = false),
-                      child: const Padding(
-                        padding: EdgeInsets.all(2),
-                        child: Icon(Icons.close, color: Colors.black87, size: 17),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            Widget _buildDoNgayTab() {
-              final stations = _stationsForDate(_selectedDate);
-              final activeStation = stations.contains(_selectedStation) ? _selectedStation : stations.first;
-
-              return ListView(
-                padding: const EdgeInsets.all(12),
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Ngày (${_weekdayLabel(_selectedDate)})',
-                              style: const TextStyle(color: Colors.white70, fontSize: 12.5),
-                            ),
-                            const SizedBox(height: 6),
-                            InkWell(
-                              onTap: _pickDate,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF1A2F38),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: Colors.white24),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      _formatDate(_selectedDate),
-                                      style: const TextStyle(color: Colors.white, fontSize: 14),
-                                    ),
-                                    const Icon(Icons.calendar_today, size: 16, color: Colors.white54),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Đài theo lịch',
-                              style: TextStyle(color: Colors.white70, fontSize: 12.5),
-                            ),
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF1A2F38),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.white24),
-                              ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: activeStation,
-                                  isExpanded: true,
-                                  dropdownColor: const Color(0xFF1A2F38),
-                                  items: stations
-                                      .map((st) => DropdownMenuItem<String>(
-                                            value: st,
-                                            child: Text(st, style: const TextStyle(color: Colors.white)),
-                                          ))
-                                      .toList(),
-                                  onChanged: (val) {
-                                    if (val != null) {
-                                      setState(() => _selectedStation = val);
-                                    }
-                                  },
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _ticketInputController,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      hintText: 'Nhập số vé cần dò (tuỳ chọn)',
-                      filled: true,
-                      fillColor: const Color(0xFF1A2F38),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Colors.white24),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 44,
-                    child: ElevatedButton(
-                      onPressed: _runCheck,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2196F3),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      child: const Text(
-                        'DÒ NGAY',
-                        style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.6),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECEFF1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '${activeStation.toUpperCase()} • ${_weekdayLabel(_selectedDate)} ${_formatDate(_selectedDate)}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xFFB71C1C),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _infoNote,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                  if (_ticketCheckMessage.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      _ticketCheckMessage,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 12.5),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF142830),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white12),
-                    ),
-                    child: Column(
-                      children: [
-                        Container(
-                          color: const Color(0xFF1D3844),
-                          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-                          child: const Row(
-                            children: [
-                              SizedBox(
-                                width: 54,
-                                child: Text(
-                                  'Giải',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  'Kết quả',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
-                              ),
-                              SizedBox(
-                                width: 64,
-                                child: Text(
-                                  'Trị giá',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ..._prizeTemplate.map((row) {
-                          final isSpecial = row['giai'] == 'ĐB';
-                          return Container(
-                            color: isSpecial ? const Color(0xFF332914) : Colors.transparent,
-                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: 54,
-                                  child: Text(
-                                    row['giai']!,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: isSpecial ? const Color(0xFFFF7043) : Colors.white,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    row['so']!,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: isSpecial ? 16 : 14,
-                                      color: isSpecial ? const Color(0xFFFF7043) : const Color(0xFFFFD54F),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 64,
-                                  child: Text(
-                                    row['triGia']!,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(color: Colors.white70, fontSize: 12.5),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            }
-
-            Widget _buildLichQuayTab() {
-              final orderedDays = [
-                DateTime.monday,
-                DateTime.tuesday,
-                DateTime.wednesday,
-                DateTime.thursday,
-                DateTime.friday,
-                DateTime.saturday,
-                DateTime.sunday,
-              ];
-
-              return ListView.separated(
-                padding: const EdgeInsets.all(12),
-                itemCount: orderedDays.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final weekday = orderedDays[index];
-                  final stations = _xsmnSchedule[weekday]!;
-                  final dayLabel = _weekdayLabel(DateTime(2026, 12, 7 + index));
-
-                  return InkWell(
-                    onTap: () {
-                      setState(() {
-                        _selectedDate = DateTime(2026, 12, 7 + index);
-                        _selectedStation = stations.first;
-                        _currentTab = 0;
-                      });
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1A2F38),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.white12),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  dayLabel,
-                                  style: const TextStyle(
-                                    color: Color(0xFFFFD54F),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  stations.join(' • '),
-                                  style: const TextStyle(color: Colors.white, fontSize: 13.5),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, color: Colors.white54),
-                        ],
-                      ),
-                    ),
-                  );
-                },
               );
             }
 
             @override
             Widget build(BuildContext context) {
+              final stations = _stationsFor(_date);
+              final activeStation = stations.contains(_station) ? _station : stations.first;
+
               return Scaffold(
                 body: SafeArea(
                   child: Column(
                     children: [
-                      _buildHeader(),
-                      _buildPromoBanner(),
+                      Container(
+                        color: const Color(0xFF142830),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFD32F2F),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Icon(Icons.confirmation_number, color: Colors.white, size: 22),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('DÒ SỐ', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                                  Text('v7.1 Pro • Lịch chuẩn XSMN', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: _doSo,
+                              icon: const Icon(Icons.refresh, color: Colors.white70),
+                            ),
+                            IconButton(
+                              onPressed: () => _showDialogText(
+                                'Thông tin ứng dụng',
+                                'DÒ SỐ v7.1 Pro\nVIP COFFEE • Liên hệ QC: 0819914199',
+                              ),
+                              icon: const Icon(Icons.settings, color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_showBanner)
+                        Container(
+                          color: const Color(0xFFFFE082),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.local_fire_department, color: Color(0xFFD84315), size: 18),
+                              const SizedBox(width: 6),
+                              const Expanded(
+                                child: Text(
+                                  'VIP COFFEE – Liên hệ QC: 0819914199',
+                                  style: TextStyle(color: Color(0xFF1B1B1B), fontWeight: FontWeight.w700, fontSize: 12.5),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () => _showDialogText('VIP COFFEE — Liên hệ QC', 'Số điện thoại: 0819914199'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(color: const Color(0xFFFFB300), borderRadius: BorderRadius.circular(4)),
+                                  child: const Text('LIÊN HỆ', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 11)),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: () => setState(() => _showBanner = false),
+                                child: const Icon(Icons.close, color: Colors.black87, size: 17),
+                              ),
+                            ],
+                          ),
+                        ),
                       Expanded(
-                        child: _currentTab == 0 ? _buildDoNgayTab() : _buildLichQuayTab(),
+                        child: _tab == 0
+                            ? ListView(
+                                padding: const EdgeInsets.all(12),
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('Ngày (${_thu(_date)})', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+                                            const SizedBox(height: 6),
+                                            InkWell(
+                                              onTap: _pickDate,
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFF1A2F38),
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  border: Border.all(color: Colors.white24),
+                                                ),
+                                                child: Row(
+                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                  children: [
+                                                    Text(_fmtDate(_date), style: const TextStyle(color: Colors.white)),
+                                                    const Icon(Icons.calendar_today, size: 16, color: Colors.white54),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            const Text('Đài theo lịch', style: TextStyle(color: Colors.white70, fontSize: 12.5)),
+                                            const SizedBox(height: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF1A2F38),
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: Border.all(color: Colors.white24),
+                                              ),
+                                              child: DropdownButtonHideUnderline(
+                                                child: DropdownButton<String>(
+                                                  value: activeStation,
+                                                  isExpanded: true,
+                                                  dropdownColor: const Color(0xFF1A2F38),
+                                                  items: stations
+                                                      .map((s) => DropdownMenuItem<String>(value: s, child: Text(s)))
+                                                      .toList(),
+                                                  onChanged: (val) {
+                                                    if (val != null) setState(() => _station = val);
+                                                  },
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    controller: _ticketCtrl,
+                                    keyboardType: TextInputType.number,
+                                    decoration: InputDecoration(
+                                      hintText: 'Nhập số vé cần dò (tuỳ chọn)',
+                                      filled: true,
+                                      fillColor: const Color(0xFF1A2F38),
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  SizedBox(
+                                    height: 44,
+                                    child: ElevatedButton(
+                                      onPressed: _doSo,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF2196F3),
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                      child: const Text('DÒ NGAY', style: TextStyle(fontWeight: FontWeight.bold)),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFECEFF1),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      '${activeStation.toUpperCase()} • ${_thu(_date)} ${_fmtDate(_date)}',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(color: Color(0xFFB71C1C), fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(_note, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                                  if (_checkMsg.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text(_checkMsg, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 12.5)),
+                                  ],
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF142830),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: Colors.white12),
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Container(
+                                          color: const Color(0xFF1D3844),
+                                          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+                                          child: const Row(
+                                            children: [
+                                              SizedBox(width: 54, child: Text('Giải', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold))),
+                                              Expanded(child: Text('Kết quả', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold))),
+                                              SizedBox(width: 64, child: Text('Trị giá', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold))),
+                                            ],
+                                          ),
+                                        ),
+                                        ..._prizes.map((r) {
+                                          final db = r['giai'] == 'ĐB';
+                                          return Container(
+                                            color: db ? const Color(0xFF332914) : Colors.transparent,
+                                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                                            child: Row(
+                                              children: [
+                                                SizedBox(
+                                                  width: 54,
+                                                  child: Text(
+                                                    r['giai']!,
+                                                    textAlign: TextAlign.center,
+                                                    style: TextStyle(fontWeight: FontWeight.bold, color: db ? const Color(0xFFFF7043) : Colors.white),
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  child: Text(
+                                                    r['so']!,
+                                                    textAlign: TextAlign.center,
+                                                    style: TextStyle(
+                                                      fontWeight: FontWeight.bold,
+                                                      fontSize: db ? 16 : 14,
+                                                      color: db ? const Color(0xFFFF7043) : const Color(0xFFFFD54F),
+                                                    ),
+                                                  ),
+                                                ),
+                                                SizedBox(
+                                                  width: 64,
+                                                  child: Text(r['gia']!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.all(12),
+                                itemCount: 7,
+                                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                itemBuilder: (context, i) {
+                                  final d = DateTime(2026, 12, 7 + i);
+                                  final list = _stationsFor(d);
+                                  return InkWell(
+                                    onTap: () => setState(() {
+                                      _date = d;
+                                      _station = list.first;
+                                      _tab = 0;
+                                    }),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF1A2F38),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: Colors.white12),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(_thu(d), style: const TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.bold, fontSize: 15)),
+                                                const SizedBox(height: 4),
+                                                Text(list.join(' • '), style: const TextStyle(color: Colors.white)),
+                                              ],
+                                            ),
+                                          ),
+                                          const Icon(Icons.chevron_right, color: Colors.white54),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
                       ),
                     ],
                   ),
                 ),
                 bottomNavigationBar: BottomNavigationBar(
-                  currentIndex: _currentTab,
+                  currentIndex: _tab,
                   backgroundColor: const Color(0xFF142830),
                   selectedItemColor: Colors.white,
                   unselectedItemColor: Colors.white60,
-                  onTap: (idx) => setState(() => _currentTab = idx),
+                  onTap: (idx) => setState(() => _tab = idx),
                   items: const [
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.search),
-                      label: 'Dò ngay',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.calendar_month),
-                      label: 'Lịch quay',
-                    ),
+                    BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Dò ngay'),
+                    BottomNavigationBarItem(icon: Icon(Icons.calendar_month), label: 'Lịch quay'),
                   ],
                 ),
               );
