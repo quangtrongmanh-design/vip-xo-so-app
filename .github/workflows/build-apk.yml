@@ -27,20 +27,16 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Khoi phuc Keystore tu Secrets
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > upload-keystore.jks
+
       - name: Prepare Project & Code
         run: |
-          mkdir -p /tmp/repo_assets
-          find . -maxdepth 3 -type f \( -iname "*icon*" -o -iname "*logo*" -o -iname "*xsmn*" -o -iname "*xoso*" -o -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) ! -path "./.git/*" ! -path "./android/*" ! -path "./ios/*" ! -path "./web/*" ! -path "./linux/*" ! -path "./macos/*" ! -path "./windows/*" -exec cp {} /tmp/repo_assets/ \;
-
           rm -rf android test pubspec.yaml
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
 
-          if [ -f "android/settings.gradle" ]; then
-            sed -i 's/com.android.application" version "[0-9.]\+"/com.android.application" version "8.2.1"/g' android/settings.gradle
-          fi
-          if [ -f "android/build.gradle" ]; then
-            sed -i 's/com.android.tools.build:gradle:[0-9.]\+/com.android.tools.build:gradle:8.2.1/g' android/build.gradle
-          fi
+          cp upload-keystore.jks android/upload-keystore.jks
 
           cat << 'EOF' > android/key.properties
           storePassword=${{ secrets.KEYSTORE_PASSWORD }}
@@ -49,82 +45,70 @@ jobs:
           storeFile=../upload-keystore.jks
           EOF
 
-          cat << 'EOF' > android/app/build.gradle
-          plugins {
-              id "com.android.application"
-              id "kotlin-android"
-              id "dev.flutter.flutter-gradle-plugin"
-          }
+          python3 - << 'PYEOF'
+          from pathlib import Path
 
-          def keystoreProperties = new Properties()
-          def keystorePropertiesFile = rootProject.file("key.properties")
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-          }
+          gradle_path = Path("android/app/build.gradle")
+          if not gradle_path.exists():
+              gradle_path = Path("android/app/build.gradle.kts")
 
-          android {
-              namespace "com.vip.xoso"
-              compileSdkVersion 36
+          text = gradle_path.read_text(encoding="utf-8")
 
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
+          signing_block = """
+              def keystoreProperties = new Properties()
+              def keystorePropertiesFile = rootProject.file("key.properties")
+              if (keystorePropertiesFile.exists()) {
+                  keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
               }
+          """
 
-              kotlinOptions {
-                  jvmTarget = '17'
-              }
+          text = signing_block + "\n" + text
+          text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
+          text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
+          text = text.replace("versionCode = flutter.versionCode", "versionCode = 9")
+          text = text.replace("versionCode flutter.versionCode", "versionCode 9")
+          text = text.replace('versionName = flutter.versionName', 'versionName = "7.0"')
+          text = text.replace('versionName flutter.versionName', 'versionName "7.0"')
 
-              signingConfigs {
-                  release {
+          old_release = """        release {
+                      // TODO: Add your own signing config for the release build.
+                      // Signing with the debug keys for now, so `flutter run --release` works.
+                      signingConfig = signingConfigs.debug
+                  }"""
+
+          old_release_alt = """        release {
+                      // TODO: Add your own signing config for the release build.
+                      // Signing with the debug keys for now, so `flutter run --release` works.
+                      signingConfig signingConfigs.debug
+                  }"""
+
+          new_release = """        release {
                       if (keystorePropertiesFile.exists()) {
-                          keyAlias keystoreProperties['keyAlias']
-                          keyPassword keystoreProperties['keyPassword']
-                          storeFile file(keystoreProperties['storeFile'])
-                          storePassword keystoreProperties['storePassword']
+                          signingConfigs.create("release") {
+                              keyAlias keystoreProperties['keyAlias']
+                              keyPassword keystoreProperties['keyPassword']
+                              storeFile file(keystoreProperties['storeFile'])
+                              storePassword keystoreProperties['storePassword']
+                          }
+                          signingConfig signingConfigs.release
+                      } else {
+                          signingConfig signingConfigs.debug
                       }
-                  }
-              }
+                  }"""
 
-              defaultConfig {
-                  applicationId "com.vip.xoso"
-                  minSdkVersion 24
-                  targetSdkVersion 36
-                  versionCode 8
-                  versionName "6.9"
-              }
+          if old_release in text:
+              text = text.replace(old_release, new_release)
+          elif old_release_alt in text:
+              text = text.replace(old_release_alt, new_release)
 
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                      shrinkResources false
-                      signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
-                  }
-              }
-          }
-
-          flutter {
-              source '../..'
-          }
-          EOF
-
-          mkdir -p assets/icon
-          CUSTOM_ICON=$(find /tmp/repo_assets -type f \( -iname "*icon*" -o -iname "*logo*" -o -iname "*xsmn*" -o -iname "*xoso*" \) | head -n 1)
-          if [ -z "$CUSTOM_ICON" ]; then
-            CUSTOM_ICON=$(find /tmp/repo_assets -type f | head -n 1)
-          fi
-
-          USE_CUSTOM_ICON="false"
-          if [ -n "$CUSTOM_ICON" ] && [ -f "$CUSTOM_ICON" ]; then
-            cp "$CUSTOM_ICON" assets/icon/app_icon.png
-            USE_CUSTOM_ICON="true"
-          fi
+          gradle_path.write_text(text, encoding="utf-8")
+          PYEOF
 
           cat << 'EOF' > pubspec.yaml
           name: vip_xo_so_app
           description: "Ứng dụng Dò số VIP COFFEE"
           publish_to: 'none'
-          version: 1.0.2+8
+          version: 1.0.2+9
 
           environment:
             sdk: '>=3.0.0 <4.0.0'
@@ -136,65 +120,14 @@ jobs:
             html: ^0.15.4
             cupertino_icons: ^1.0.2
 
-          dev_dependencies:
-            flutter_lints: ^2.0.0
-            flutter_launcher_icons: ^0.13.1
-
           flutter:
             uses-material-design: true
-          EOF
-
-          if [ "$USE_CUSTOM_ICON" = "true" ]; then
-            cat << 'EOF' >> pubspec.yaml
-
-          flutter_launcher_icons:
-            android: true
-            ios: false
-            image_path: "assets/icon/app_icon.png"
-            min_sdk_android: 24
-          EOF
-          fi
-
-          cat << 'EOF' > android/app/src/main/AndroidManifest.xml
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET"/>
-              <application
-                  android:label="Dò số"
-                  android:name="${applicationName}"
-                  android:icon="@mipmap/ic_launcher"
-                  android:usesCleartextTraffic="true">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:launchMode="singleTop"
-                      android:theme="@style/LaunchTheme"
-                      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-                      android:hardwareAccelerated="true"
-                      android:windowSoftInputMode="adjustResize">
-                      <meta-data
-                        android:name="io.flutter.embedding.android.NormalTheme"
-                        android:resource="@style/NormalTheme"
-                        />
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-                  <meta-data
-                      android:name="io.flutter.embedding.android.EnableImpeller"
-                      android:value="false" />
-                  <meta-data
-                      android:name="flutterEmbedding"
-                      android:value="2" />
-              </application>
-          </manifest>
           EOF
 
           cat << 'EOF' > lib/main.dart
           import 'package:flutter/material.dart';
 
           void main() {
-            WidgetsFlutterBinding.ensureInitialized();
             runApp(const XoSoTestApp());
           }
 
@@ -215,87 +148,25 @@ jobs:
             }
           }
 
-          class XoSoSafeHomePage extends StatefulWidget {
+          class XoSoSafeHomePage extends StatelessWidget {
             const XoSoSafeHomePage({super.key});
-
-            @override
-            State<XoSoSafeHomePage> createState() => _XoSoSafeHomePageState();
-          }
-
-          class _XoSoSafeHomePageState extends State<XoSoSafeHomePage> {
-            final TextEditingController _ticketController = TextEditingController();
-            String _selectedRegion = 'Miền Nam';
-            String _statusText = 'Bản 6.9 (tắt Impeller) đã mở thành công.';
-
-            @override
-            void dispose() {
-              _ticketController.dispose();
-              super.dispose();
-            }
-
-            void _checkTicket() {
-              final raw = _ticketController.text.trim();
-              setState(() {
-                if (raw.isEmpty) {
-                  _statusText = 'Đang chạy mượt trên $_selectedRegion. Nhập dãy số để kiểm tra.';
-                } else {
-                  _statusText = 'Đã nhận số "$raw" ($_selectedRegion) — màn hình phản hồi bình thường.';
-                }
-              });
-            }
 
             @override
             Widget build(BuildContext context) {
               return Scaffold(
                 appBar: AppBar(
-                  title: const Text('DÒ SỐ 6.9'),
+                  title: const Text('DÒ SỐ 7.0'),
                   backgroundColor: const Color(0xFFB71C1C),
                   foregroundColor: Colors.white,
                 ),
-                body: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      DropdownButtonFormField<String>(
-                        value: _selectedRegion,
-                        decoration: const InputDecoration(
-                          labelText: 'Chọn khu vực',
-                          border: OutlineInputBorder(),
-                        ),
-                        items: const [
-                          DropdownMenuItem(value: 'Miền Nam', child: Text('Miền Nam')),
-                          DropdownMenuItem(value: 'Miền Trung', child: Text('Miền Trung')),
-                          DropdownMenuItem(value: 'Miền Bắc', child: Text('Miền Bắc')),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() => _selectedRegion = value);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _ticketController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Nhập số vé dò thử',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                        onPressed: _checkTicket,
-                        child: const Text('Dò kết quả ngay'),
-                      ),
-                      const SizedBox(height: 16),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(_statusText),
-                        ),
-                      ),
-                    ],
+                body: const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Ứng dụng Dò số 7.0 đã khởi động thành công trên thiết bị!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               );
@@ -303,15 +174,8 @@ jobs:
           }
           EOF
 
-      - name: Khoi phuc Keystore tu Secrets
-        run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > upload-keystore.jks
-          cp upload-keystore.jks android/upload-keystore.jks
-
-      - name: Get dependencies & Icon
-        run: |
-          flutter pub get
-          dart run flutter_launcher_icons || true
+      - name: Get dependencies
+        run: flutter pub get
 
       - name: Build file AAB va APK phat hanh
         run: |
