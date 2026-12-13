@@ -47,6 +47,7 @@ jobs:
 
           python3 - << 'PYEOF'
           from pathlib import Path
+          import re
 
           gradle_path = Path("android/app/build.gradle")
           if not gradle_path.exists():
@@ -55,14 +56,14 @@ jobs:
           text = gradle_path.read_text(encoding="utf-8")
 
           signing_block = """
-              def keystoreProperties = new Properties()
-              def keystorePropertiesFile = rootProject.file("key.properties")
-              if (keystorePropertiesFile.exists()) {
-                  keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-              }
+          def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
           """
 
-          text = signing_block + "\n" + text
+          text = re.sub(r'(plugins\s*\{.*?\n\})', r'\1\n' + signing_block, text, count=1, flags=re.DOTALL)
           text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
           text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
           text = text.replace("versionCode = flutter.versionCode", "versionCode = 9")
@@ -70,36 +71,25 @@ jobs:
           text = text.replace('versionName = flutter.versionName', 'versionName = "7.0"')
           text = text.replace('versionName flutter.versionName', 'versionName "7.0"')
 
-          old_release = """        release {
-                      // TODO: Add your own signing config for the release build.
-                      // Signing with the debug keys for now, so `flutter run --release` works.
-                      signingConfig = signingConfigs.debug
-                  }"""
-
-          old_release_alt = """        release {
-                      // TODO: Add your own signing config for the release build.
-                      // Signing with the debug keys for now, so `flutter run --release` works.
-                      signingConfig signingConfigs.debug
-                  }"""
-
-          new_release = """        release {
-                      if (keystorePropertiesFile.exists()) {
-                          signingConfigs.create("release") {
-                              keyAlias keystoreProperties['keyAlias']
-                              keyPassword keystoreProperties['keyPassword']
-                              storeFile file(keystoreProperties['storeFile'])
-                              storePassword keystoreProperties['storePassword']
+          text = re.sub(
+              r'release\s*\{.*?signingConfig\s*=?\s*signingConfigs\.debug\s*\}',
+              """release {
+                          if (keystorePropertiesFile.exists()) {
+                              signingConfigs.create("release") {
+                                  keyAlias keystoreProperties['keyAlias']
+                                  keyPassword keystoreProperties['keyPassword']
+                                  storeFile file(keystoreProperties['storeFile'])
+                                  storePassword keystoreProperties['storePassword']
+                              }
+                              signingConfig signingConfigs.release
+                          } else {
+                              signingConfig signingConfigs.debug
                           }
-                          signingConfig signingConfigs.release
-                      } else {
-                          signingConfig signingConfigs.debug
-                      }
-                  }"""
-
-          if old_release in text:
-              text = text.replace(old_release, new_release)
-          elif old_release_alt in text:
-              text = text.replace(old_release_alt, new_release)
+                      }""",
+              text,
+              count=1,
+              flags=re.DOTALL,
+          )
 
           gradle_path.write_text(text, encoding="utf-8")
           PYEOF
@@ -165,7 +155,7 @@ jobs:
                     child: Text(
                       'Ứng dụng Dò số 7.0 đã khởi động thành công trên thiết bị!',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(fontSize: 18, fontWeight: bold),
                     ),
                   ),
                 ),
