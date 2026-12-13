@@ -90,8 +90,8 @@ jobs:
                   applicationId "com.vip.xoso"
                   minSdkVersion 24
                   targetSdkVersion 36
-                  versionCode 6
-                  versionName "6.7"
+                  versionCode 7
+                  versionName "6.8"
               }
 
               buildTypes {
@@ -127,7 +127,7 @@ jobs:
           name: vip_xo_so_app
           description: "Ứng dụng Dò số VIP COFFEE"
           publish_to: 'none'
-          version: 1.0.2+6
+          version: 1.0.2+7
 
           environment:
             sdk: '>=3.0.0 <4.0.0'
@@ -137,7 +137,6 @@ jobs:
               sdk: flutter
             http: ^1.2.0
             html: ^0.15.4
-            google_mobile_ads: ^5.2.0
             cupertino_icons: ^1.0.2
 
           dev_dependencies:
@@ -185,26 +184,11 @@ jobs:
                       </intent-filter>
                   </activity>
                   <meta-data
-                      android:name="com.google.android.gms.ads.APPLICATION_ID"
-                      android:value="ca-app-pub-6728269995032831~4488102310"/>
-                  <meta-data
                       android:name="flutterEmbedding"
                       android:value="2" />
               </application>
           </manifest>
           EOF
-
-          python3 - << 'PYEOF'
-          from pathlib import Path
-
-          main_path = Path("lib/main.dart")
-          if main_path.exists():
-              text = main_path.read_text(encoding="utf-8")
-              text = text.replace("Duration(seconds: 2)", "Duration(seconds: 5)")
-              text = text.replace("Duration(milliseconds: 2000)", "Duration(seconds: 5)")
-              main_path.write_text(text, encoding="utf-8")
-              print("Đã cập nhật độ trễ gọi quảng cáo trong lib/main.dart sang 5 giây.")
-          PYEOF
 
       - name: Khoi phuc Keystore tu Secrets
         run: |
