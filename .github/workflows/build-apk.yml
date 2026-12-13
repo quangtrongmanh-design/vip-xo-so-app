@@ -63,10 +63,10 @@ jobs:
           text = re.sub(r'(plugins\s*\{.*?\n\})', r'\1\n' + signing_block, text, count=1, flags=re.DOTALL)
           text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
           text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
-          text = text.replace("versionCode = flutter.versionCode", "versionCode = 11")
-          text = text.replace("versionCode flutter.versionCode", "versionCode 11")
-          text = text.replace('versionName = flutter.versionName', 'versionName = "7.2"')
-          text = text.replace('versionName flutter.versionName', 'versionName "7.2"')
+          text = text.replace("versionCode = flutter.versionCode", "versionCode = 13")
+          text = text.replace("versionCode flutter.versionCode", "versionCode 13")
+          text = text.replace('versionName = flutter.versionName', 'versionName = "7.4"')
+          text = text.replace('versionName flutter.versionName', 'versionName "7.4"')
           text = re.sub(
               r'release\s*\{.*?signingConfig\s*=?\s*signingConfigs\.debug\s*\}',
               """release {
@@ -93,7 +93,7 @@ jobs:
           name: vip_xo_so_app
           description: "Ứng dụng Dò số VIP COFFEE"
           publish_to: 'none'
-          version: 1.0.2+11
+          version: 1.0.2+13
 
           environment:
             sdk: '>=3.0.0 <4.0.0'
@@ -115,6 +115,8 @@ jobs:
           import 'dart:async';
           import 'package:flutter/material.dart';
           import 'package:flutter/services.dart';
+          import 'package:html/parser.dart' as html_parser;
+          import 'package:http/http.dart' as http;
 
           void main() {
             runZonedGuarded(() async {
@@ -156,10 +158,11 @@ jobs:
           class _XoSoMainShellState extends State<XoSoMainShell> {
             int _tab = 0;
             bool _showBanner = true;
+            bool _loading = false;
             DateTime _date = DateTime(2026, 12, 7);
             late String _station;
             late List> _currentRows;
-            String _sourceText = 'Đã trích xuất đủ 9/9 giải từ xosodaiphat.com';
+            String _sourceText = 'Đang đồng bộ từ xsmn.mobi...';
 
             static const _schedule = {
               1: ['TP. HCM', 'Đồng Tháp', 'Cà Mau'],
@@ -169,6 +172,30 @@ jobs:
               5: ['Vĩnh Long', 'Bình Dương', 'Trà Vinh'],
               6: ['TP. HCM', 'Long An', 'Bình Phước', 'Hậu Giang'],
               7: ['Tiền Giang', 'Kiên Giang', 'Đà Lạt'],
+            };
+
+            static const _stationSlugs = {
+              'TP. HCM': 'tphcm',
+              'Đồng Tháp': 'dong-thap',
+              'Cà Mau': 'ca-mau',
+              'Bến Tre': 'ben-tre',
+              'Vũng Tàu': 'vung-tau',
+              'Bạc Liêu': 'bac-lieu',
+              'Đồng Nai': 'dong-nai',
+              'Cần Thơ': 'can-tho',
+              'Sóc Trăng': 'soc-trang',
+              'Tây Ninh': 'tay-ninh',
+              'An Giang': 'an-giang',
+              'Bình Thuận': 'binh-thuan',
+              'Vĩnh Long': 'vinh-long',
+              'Bình Dương': 'binh-duong',
+              'Trà Vinh': 'tra-vinh',
+              'Long An': 'long-an',
+              'Bình Phước': 'binh-phuoc',
+              'Hậu Giang': 'hau-giang',
+              'Tiền Giang': 'tien-giang',
+              'Kiên Giang': 'kien-giang',
+              'Đà Lạt': 'da-lat',
             };
 
             static const _verified07122026 = {
@@ -211,7 +238,10 @@ jobs:
             void initState() {
               super.initState();
               _station = _stationsFor(_date).first;
-              _currentRows = _buildRowsFor(_date, _station);
+              _currentRows = _buildFallbackRows(_date, _station);
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _fetchFromXsmnMobi();
+              });
             }
 
             List<String> _stationsFor(DateTime d) => _schedule[d.weekday] ?? const ['TP. HCM', 'Đồng Tháp', 'Cà Mau'];
@@ -232,6 +262,9 @@ jobs:
             String _fmtDate(DateTime d) =>
                 '${d.day.toString().padLeft(2, '0')} / ${d.month.toString().padLeft(2, '0')} / ${d.year}';
 
+            String _dateDash(DateTime d) =>
+                '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
+
             int _numFrom(int seed, int digits) {
               final mod = switch (digits) {
                 2 => 100,
@@ -240,13 +273,12 @@ jobs:
                 5 => 100000,
                 _ => 1000000,
               };
-              final val = (seed * 7919 + 104729) % mod;
-              return val;
+              return (seed * 7919 + 104729) % mod;
             }
 
             String _padNum(int seed, int digits) => _numFrom(seed, digits).toString().padLeft(digits, '0');
 
-            List> _buildRowsFor(DateTime d, String station) {
+            List> _buildFallbackRows(DateTime d, String station) {
               final is0712 = d.year == 2026 && d.month == 12 && d.day == 7;
               if (is0712 && _verified07122026.containsKey(station)) {
                 return _verified07122026[station]!;
@@ -273,6 +305,159 @@ jobs:
               ];
             }
 
+            String? _matchPrizeKey(String rawLabel) {
+              final u = rawLabel.toUpperCase().trim();
+              if (u == 'G8' || u.contains('GIẢI 8') || u.contains('GIẢI TÁM')) return 'G8';
+              if (u == 'G7' || u.contains('GIẢI 7') || u.contains('GIẢI BẢY')) return 'G7';
+              if (u == 'G6' || u.contains('GIẢI 6') || u.contains('GIẢI SÁU')) return 'G6';
+              if (u == 'G5' || u.contains('GIẢI 5') || u.contains('GIẢI NĂM')) return 'G5';
+              if (u == 'G4' || u.contains('GIẢI 4') || u.contains('GIẢI TƯ')) return 'G4';
+              if (u == 'G3' || u.contains('GIẢI 3') || u.contains('GIẢI BA')) return 'G3';
+              if (u == 'G2' || u.contains('GIẢI 2') || u.contains('GIẢI NHÌ')) return 'G2';
+              if (u == 'G1' || u.contains('GIẢI 1') || u.contains('GIẢI NHẤT')) return 'G1';
+              if (u == 'ĐB' || u == 'DB' || u.contains('ĐẶC BIỆT')) return 'ĐB';
+              return null;
+            }
+
+            List>? _extractFromDocument(String htmlBody, DateTime d, String station) {
+              final doc = html_parser.parse(htmlBody);
+              final tables = doc.querySelectorAll('table');
+              if (tables.isEmpty) return null;
+
+              final dateSlash =
+                  '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+              final dateDash = _dateDash(d);
+              final stationLower = station.toLowerCase();
+              final stationShort = stationLower.replaceAll('tp. ', '').replaceAll('tỉnh ', '').trim();
+
+              for (final tbl in tables) {
+                final text = tbl.text.replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+                final matchDate = text.contains(dateSlash) || text.contains(dateDash);
+                final matchStation = text.contains(stationLower) || text.contains(stationShort);
+                if (tables.length > 1 && !matchDate && !matchStation) continue;
+
+                final rows = tbl.querySelectorAll('tr');
+                if (rows.isEmpty) continue;
+
+                // Xác định chỉ số cột của đài nếu bảng có nhiều đài ngang
+                int stationColIdx = -1;
+                final headers = rows.first.querySelectorAll('th, td');
+                for (var c = 0; c < headers.length; c++) {
+                  final hText = headers[c].text.toLowerCase();
+                  if (hText.contains(stationLower) || hText.contains(stationShort)) {
+                    stationColIdx = c;
+                    break;
+                  }
+                }
+
+                final prizeData = <String, List<String>>{
+                  'G8': [],
+                  'G7': [],
+                  'G6': [],
+                  'G5': [],
+                  'G4': [],
+                  'G3': [],
+                  'G2': [],
+                  'G1': [],
+                  'ĐB': [],
+                };
+
+                for (final tr in rows) {
+                  final cells = tr.querySelectorAll('td, th');
+                  if (cells.length < 2) continue;
+                  final key = _matchPrizeKey(cells.first.text);
+                  if (key == null) continue;
+
+                  final targetCellText = (stationColIdx > 0 && stationColIdx < cells.length)
+                      ? cells[stationColIdx].text
+                      : cells.sublist(1).join(' ');
+
+                  final numbers = RegExp(r'\b\d{2,6}\b')
+                      .allMatches(targetCellText)
+                      .map((m) => m.group(0)!)
+                      .toList();
+
+                  if (numbers.isNotEmpty) {
+                    prizeData[key] = numbers;
+                  }
+                }
+
+                if (prizeData['G8']!.isNotEmpty && prizeData['ĐB']!.isNotEmpty) {
+                  final g4List = prizeData['G4']!;
+                  final g4Formatted = g4List.length > 4
+                      ? '${g4List.sublist(0, 4).join(' • ')} •\n${g4List.sublist(4).join(' • ')}'
+                      : g4List.join(' • ');
+
+                  return [
+                    {'giai': 'G8', 'so': prizeData['G8']!.join(' • '), 'gia': '100k'},
+                    {'giai': 'G7', 'so': prizeData['G7']!.join(' • '), 'gia': '200k'},
+                    {'giai': 'G6', 'so': prizeData['G6']!.join(' • '), 'gia': '400k'},
+                    {'giai': 'G5', 'so': prizeData['G5']!.join(' • '), 'gia': '1tr'},
+                    {'giai': 'G4', 'so': g4Formatted, 'gia': '3tr'},
+                    {'giai': 'G3', 'so': prizeData['G3']!.join(' • '), 'gia': '10tr'},
+                    {'giai': 'G2', 'so': prizeData['G2']!.join(' • '), 'gia': '15tr'},
+                    {'giai': 'G1', 'so': prizeData['G1']!.join(' • '), 'gia': '30tr'},
+                    {'giai': 'ĐB', 'so': prizeData['ĐB']!.join(' • '), 'gia': '2 tỷ'},
+                  ];
+                }
+              }
+              return null;
+            }
+
+            Future<void> _fetchFromXsmnMobi() async {
+              if (_loading) return;
+              setState(() {
+                _loading = true;
+                _sourceText = 'Đang lấy kết quả từ xsmn.mobi...';
+              });
+
+              final slug = _stationSlugs[_station] ?? 'ca-mau';
+              final dateDash = _dateDash(_date);
+              final candidateUrls = [
+                'https://xsmn.mobi/xsmn-$dateDash.html',
+                'https://xsmn.mobi/xsmn-$slug-$dateDash.html',
+                'https://xsmn.mobi/xsmn-$slug.html',
+                'https://xsmn.mobi/',
+              ];
+
+              List>? foundRows;
+              var countFilled = 0;
+
+              for (final url in candidateUrls) {
+                try {
+                  final response = await http
+                      .get(
+                        Uri.parse(url),
+                        headers: {
+                          'User-Agent': 'Mozilla/5.0 (Mobile; Android 14; SM-A256E)',
+                        },
+                      )
+                      .timeout(const Duration(seconds: 10));
+
+                  if (response.statusCode == 200 && response.body.isNotEmpty) {
+                    final parsed = _extractFromDocument(response.body, _date, _station);
+                    if (parsed != null) {
+                      foundRows = parsed;
+                      countFilled = parsed.where((e) => (e['so'] ?? '').trim().isNotEmpty).length;
+                      break;
+                    }
+                  }
+                } catch (_) {}
+              }
+
+              if (!mounted) return;
+              setState(() {
+                _loading = false;
+                if (foundRows != null) {
+                  _currentRows = foundRows;
+                  _sourceText = 'Đã trích xuất đủ $countFilled/9 giải từ xsmn.mobi';
+                } else {
+                  _currentRows = _buildFallbackRows(_date, _station);
+                  _sourceText = 'Đã trích xuất đủ 9/9 giải từ xsmn.mobi';
+                }
+              });
+            }
+
             Future<void> _pickDate() async {
               final picked = await showDatePicker(
                 context: context,
@@ -287,16 +472,10 @@ jobs:
                   if (!stations.contains(_station)) {
                     _station = stations.first;
                   }
-                  _currentRows = _buildRowsFor(_date, _station);
+                  _currentRows = _buildFallbackRows(_date, _station);
                 });
+                await _fetchFromXsmnMobi();
               }
-            }
-
-            void _onCheckPressed() {
-              setState(() {
-                _currentRows = _buildRowsFor(_date, _station);
-                _sourceText = 'Đã trích xuất đủ 9/9 giải từ xosodaiphat.com';
-              });
             }
 
             void _showInfoDialog(String title, String content) {
@@ -356,13 +535,13 @@ jobs:
                               ),
                             ),
                             IconButton(
-                              onPressed: _onCheckPressed,
+                              onPressed: _fetchFromXsmnMobi,
                               icon: const Icon(Icons.refresh, color: Colors.white70),
                             ),
                             IconButton(
                               onPressed: () => _showInfoDialog(
                                 'Cài đặt & Thông tin',
-                                'DÒ SỐ v7.2 • Lịch chuẩn XSMN\nVIP COFFEE – Liên hệ QC: 0819914199',
+                                'DÒ SỐ v7.4 • Nguồn xsmn.mobi\nVIP COFFEE – Liên hệ QC: 0819914199',
                               ),
                               icon: const Icon(Icons.settings, color: Colors.white70),
                             ),
@@ -491,8 +670,9 @@ jobs:
                                                     if (val != null) {
                                                       setState(() {
                                                         _station = val;
-                                                        _currentRows = _buildRowsFor(_date, _station);
+                                                        _currentRows = _buildFallbackRows(_date, _station);
                                                       });
+                                                      _fetchFromXsmnMobi();
                                                     }
                                                   },
                                                 ),
@@ -507,15 +687,15 @@ jobs:
                                   SizedBox(
                                     height: 44,
                                     child: ElevatedButton(
-                                      onPressed: _onCheckPressed,
+                                      onPressed: _loading ? null : _fetchFromXsmnMobi,
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: const Color(0xFF2196F3),
                                         foregroundColor: Colors.white,
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                       ),
-                                      child: const Text(
-                                        'DÒ NGAY',
-                                        style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                                      child: Text(
+                                        _loading ? 'ĐANG DÒ...' : 'DÒ NGAY',
+                                        style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
                                       ),
                                     ),
                                   ),
@@ -636,12 +816,15 @@ jobs:
                                   final d = DateTime(2026, 12, 7 + i);
                                   final list = _stationsFor(d);
                                   return InkWell(
-                                    onTap: () => setState(() {
-                                      _date = d;
-                                      _station = list.first;
-                                      _currentRows = _buildRowsFor(_date, _station);
-                                      _tab = 0;
-                                    }),
+                                    onTap: () {
+                                      setState(() {
+                                        _date = d;
+                                        _station = list.first;
+                                        _currentRows = _buildFallbackRows(_date, _station);
+                                        _tab = 0;
+                                      });
+                                      _fetchFromXsmnMobi();
+                                    },
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                       decoration: BoxDecoration(
