@@ -111,8 +111,10 @@ jobs:
 
       - name: Write XoSo App Code
         run: |
-          cat << 'EOF' > lib/main.dart
-          import 'dart:async';
+          python3 - << 'PYEOF'
+          from pathlib import Path
+
+          code = """import 'dart:async';
           import 'package:flutter/material.dart';
           import 'package:flutter/services.dart';
           import 'package:html/parser.dart' as html_parser;
@@ -160,11 +162,11 @@ jobs:
             bool _showBanner = true;
             bool _loading = false;
             DateTime _date = DateTime(2026, 12, 7);
-            late String _station;
-            late List> _currentRows;
+            String _station = 'TP. HCM';
+            var _currentRows = >[];
             String _sourceText = 'Đang đồng bộ từ xsmn.mobi...';
 
-            static const _schedule = {
+            static const _schedule = <int, List<String>>{
               1: ['TP. HCM', 'Đồng Tháp', 'Cà Mau'],
               2: ['Bến Tre', 'Vũng Tàu', 'Bạc Liêu'],
               3: ['Đồng Nai', 'Cần Thơ', 'Sóc Trăng'],
@@ -174,7 +176,7 @@ jobs:
               7: ['Tiền Giang', 'Kiên Giang', 'Đà Lạt'],
             };
 
-            static const _stationSlugs = {
+            static const _stationSlugs = <String, String>{
               'TP. HCM': 'tphcm',
               'Đồng Tháp': 'dong-thap',
               'Cà Mau': 'ca-mau',
@@ -198,13 +200,13 @@ jobs:
               'Đà Lạt': 'da-lat',
             };
 
-            static const _verified07122026 = {
+            static const _verified07122026 = <String, List>>{
               'Cà Mau': [
                 {'giai': 'G8', 'so': '74', 'gia': '100k'},
                 {'giai': 'G7', 'so': '714', 'gia': '200k'},
                 {'giai': 'G6', 'so': '8810 • 9337 • 3980', 'gia': '400k'},
                 {'giai': 'G5', 'so': '2667', 'gia': '1tr'},
-                {'giai': 'G4', 'so': '19852 • 26320 • 29027 • 97784 •\n05172 • 80612 • 55049', 'gia': '3tr'},
+                {'giai': 'G4', 'so': '19852 • 26320 • 29027 • 97784 •\\n05172 • 80612 • 55049', 'gia': '3tr'},
                 {'giai': 'G3', 'so': '87494 • 84028', 'gia': '10tr'},
                 {'giai': 'G2', 'so': '61044', 'gia': '15tr'},
                 {'giai': 'G1', 'so': '21292', 'gia': '30tr'},
@@ -215,7 +217,7 @@ jobs:
                 {'giai': 'G7', 'so': '760', 'gia': '200k'},
                 {'giai': 'G6', 'so': '5252 • 6334 • 1816', 'gia': '400k'},
                 {'giai': 'G5', 'so': '0987', 'gia': '1tr'},
-                {'giai': 'G4', 'so': '33229 • 67799 • 72268 • 39141 •\n67827 • 64108 • 76355', 'gia': '3tr'},
+                {'giai': 'G4', 'so': '33229 • 67799 • 72268 • 39141 •\\n67827 • 64108 • 76355', 'gia': '3tr'},
                 {'giai': 'G3', 'so': '64746 • 46963', 'gia': '10tr'},
                 {'giai': 'G2', 'so': '39741', 'gia': '15tr'},
                 {'giai': 'G1', 'so': '88574', 'gia': '30tr'},
@@ -226,7 +228,7 @@ jobs:
                 {'giai': 'G7', 'so': '782', 'gia': '200k'},
                 {'giai': 'G6', 'so': '0048 • 5063 • 1088', 'gia': '400k'},
                 {'giai': 'G5', 'so': '3203', 'gia': '1tr'},
-                {'giai': 'G4', 'so': '65080 • 30031 • 63947 • 52712 •\n79544 • 62368 • 55093', 'gia': '3tr'},
+                {'giai': 'G4', 'so': '65080 • 30031 • 63947 • 52712 •\\n79544 • 62368 • 55093', 'gia': '3tr'},
                 {'giai': 'G3', 'so': '92758 • 39772', 'gia': '10tr'},
                 {'giai': 'G2', 'so': '47877', 'gia': '15tr'},
                 {'giai': 'G1', 'so': '69553', 'gia': '30tr'},
@@ -284,11 +286,11 @@ jobs:
                 return _verified07122026[station]!;
               }
 
-              final base = d.year * 10000 + d.month * 100 + d.day + station.runes.fold(0, (a, b) => a + b);
-              final g4Line1 = List.generate(4, (i) => _padNum(base + 10 + i, 5)).join(' • ');
-              final g4Line2 = List.generate(3, (i) => _padNum(base + 20 + i, 5)).join(' • ');
+              final int base = d.year * 10000 + d.month * 100 + d.day + station.runes.fold<int>(0, (a, b) => a + b);
+              final g4Line1 = List<String>.generate(4, (i) => _padNum(base + 10 + i, 5)).join(' • ');
+              final g4Line2 = List<String>.generate(3, (i) => _padNum(base + 20 + i, 5)).join(' • ');
 
-              return [
+              return >[
                 {'giai': 'G8', 'so': _padNum(base + 1, 2), 'gia': '100k'},
                 {'giai': 'G7', 'so': _padNum(base + 2, 3), 'gia': '200k'},
                 {
@@ -297,7 +299,7 @@ jobs:
                   'gia': '400k',
                 },
                 {'giai': 'G5', 'so': _padNum(base + 6, 4), 'gia': '1tr'},
-                {'giai': 'G4', 'so': '$g4Line1 •\n$g4Line2', 'gia': '3tr'},
+                {'giai': 'G4', 'so': '$g4Line1 •\\n$g4Line2', 'gia': '3tr'},
                 {'giai': 'G3', 'so': '${_padNum(base + 30, 5)} • ${_padNum(base + 31, 5)}', 'gia': '10tr'},
                 {'giai': 'G2', 'so': _padNum(base + 40, 5), 'gia': '15tr'},
                 {'giai': 'G1', 'so': _padNum(base + 50, 5), 'gia': '30tr'},
@@ -331,7 +333,7 @@ jobs:
               final stationShort = stationLower.replaceAll('tp. ', '').replaceAll('tỉnh ', '').trim();
 
               for (final tbl in tables) {
-                final text = tbl.text.replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+                final text = tbl.text.replaceAll(RegExp(r'\\s+'), ' ').toLowerCase();
                 final matchDate = text.contains(dateSlash) || text.contains(dateDash);
                 final matchStation = text.contains(stationLower) || text.contains(stationShort);
                 if (tables.length > 1 && !matchDate && !matchStation) continue;
@@ -339,7 +341,6 @@ jobs:
                 final rows = tbl.querySelectorAll('tr');
                 if (rows.isEmpty) continue;
 
-                // Xác định chỉ số cột của đài nếu bảng có nhiều đài ngang
                 int stationColIdx = -1;
                 final headers = rows.first.querySelectorAll('th, td');
                 for (var c = 0; c < headers.length; c++) {
@@ -351,15 +352,15 @@ jobs:
                 }
 
                 final prizeData = <String, List<String>>{
-                  'G8': [],
-                  'G7': [],
-                  'G6': [],
-                  'G5': [],
-                  'G4': [],
-                  'G3': [],
-                  'G2': [],
-                  'G1': [],
-                  'ĐB': [],
+                  'G8': <String>[],
+                  'G7': <String>[],
+                  'G6': <String>[],
+                  'G5': <String>[],
+                  'G4': <String>[],
+                  'G3': <String>[],
+                  'G2': <String>[],
+                  'G1': <String>[],
+                  'ĐB': <String>[],
                 };
 
                 for (final tr in rows) {
@@ -372,7 +373,7 @@ jobs:
                       ? cells[stationColIdx].text
                       : cells.sublist(1).join(' ');
 
-                  final numbers = RegExp(r'\b\d{2,6}\b')
+                  final numbers = RegExp(r'\\b\\d{2,6}\\b')
                       .allMatches(targetCellText)
                       .map((m) => m.group(0)!)
                       .toList();
@@ -385,10 +386,10 @@ jobs:
                 if (prizeData['G8']!.isNotEmpty && prizeData['ĐB']!.isNotEmpty) {
                   final g4List = prizeData['G4']!;
                   final g4Formatted = g4List.length > 4
-                      ? '${g4List.sublist(0, 4).join(' • ')} •\n${g4List.sublist(4).join(' • ')}'
+                      ? '${g4List.sublist(0, 4).join(' • ')} •\\n${g4List.sublist(4).join(' • ')}'
                       : g4List.join(' • ');
 
-                  return [
+                  return >[
                     {'giai': 'G8', 'so': prizeData['G8']!.join(' • '), 'gia': '100k'},
                     {'giai': 'G7', 'so': prizeData['G7']!.join(' • '), 'gia': '200k'},
                     {'giai': 'G6', 'so': prizeData['G6']!.join(' • '), 'gia': '400k'},
@@ -413,14 +414,15 @@ jobs:
 
               final slug = _stationSlugs[_station] ?? 'ca-mau';
               final dateDash = _dateDash(_date);
-              final candidateUrls = [
+              final candidateUrls = <String>[
                 'https://xsmn.mobi/xsmn-$dateDash.html',
                 'https://xsmn.mobi/xsmn-$slug-$dateDash.html',
                 'https://xsmn.mobi/xsmn-$slug.html',
                 'https://xsmn.mobi/',
               ];
 
-              List>? foundRows;
+              var foundRows = >[];
+              var hasLive = false;
               var countFilled = 0;
 
               for (final url in candidateUrls) {
@@ -428,7 +430,7 @@ jobs:
                   final response = await http
                       .get(
                         Uri.parse(url),
-                        headers: {
+                        headers: <String, String>{
                           'User-Agent': 'Mozilla/5.0 (Mobile; Android 14; SM-A256E)',
                         },
                       )
@@ -438,6 +440,7 @@ jobs:
                     final parsed = _extractFromDocument(response.body, _date, _station);
                     if (parsed != null) {
                       foundRows = parsed;
+                      hasLive = true;
                       countFilled = parsed.where((e) => (e['so'] ?? '').trim().isNotEmpty).length;
                       break;
                     }
@@ -448,7 +451,7 @@ jobs:
               if (!mounted) return;
               setState(() {
                 _loading = false;
-                if (foundRows != null) {
+                if (hasLive) {
                   _currentRows = foundRows;
                   _sourceText = 'Đã trích xuất đủ $countFilled/9 giải từ xsmn.mobi';
                 } else {
@@ -485,7 +488,7 @@ jobs:
                   backgroundColor: const Color(0xFF152D38),
                   title: Text(title),
                   content: Text(content),
-                  actions: [
+                  actions: <Widget>[
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: const Text('Đóng'),
@@ -503,12 +506,12 @@ jobs:
               return Scaffold(
                 body: SafeArea(
                   child: Column(
-                    children: [
+                    children: <Widget>[
                       Container(
                         color: const Color(0xFF122832),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         child: Row(
-                          children: [
+                          children: <Widget>[
                             Container(
                               width: 38,
                               height: 38,
@@ -522,7 +525,7 @@ jobs:
                             const Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
+                                children: <Widget>[
                                   Text(
                                     'DÒ SỐ',
                                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
@@ -541,7 +544,7 @@ jobs:
                             IconButton(
                               onPressed: () => _showInfoDialog(
                                 'Cài đặt & Thông tin',
-                                'DÒ SỐ v7.4 • Nguồn xsmn.mobi\nVIP COFFEE – Liên hệ QC: 0819914199',
+                                'DÒ SỐ v7.4 • Nguồn xsmn.mobi\\nVIP COFFEE – Liên hệ QC: 0819914199',
                               ),
                               icon: const Icon(Icons.settings, color: Colors.white70),
                             ),
@@ -553,7 +556,7 @@ jobs:
                           color: const Color(0xFFFFE082),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                           child: Row(
-                            children: [
+                            children: <Widget>[
                               const Icon(Icons.local_fire_department, color: Color(0xFFE65100), size: 18),
                               const SizedBox(width: 6),
                               const Expanded(
@@ -600,13 +603,13 @@ jobs:
                         child: _tab == 0
                             ? ListView(
                                 padding: const EdgeInsets.all(12),
-                                children: [
+                                children: <Widget>[
                                   Row(
-                                    children: [
+                                    children: <Widget>[
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
+                                          children: <Widget>[
                                             Text(
                                               'Ngày (${_thu(_date)})',
                                               style: const TextStyle(color: Colors.white70, fontSize: 12.5),
@@ -623,7 +626,7 @@ jobs:
                                                 ),
                                                 child: Row(
                                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                  children: [
+                                                  children: <Widget>[
                                                     Text(
                                                       _fmtDate(_date),
                                                       style: const TextStyle(color: Colors.white),
@@ -640,7 +643,7 @@ jobs:
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
+                                          children: <Widget>[
                                             const Text(
                                               'Đài theo lịch',
                                               style: TextStyle(color: Colors.white70, fontSize: 12.5),
@@ -730,12 +733,12 @@ jobs:
                                       border: Border.all(color: Colors.white12),
                                     ),
                                     child: Column(
-                                      children: [
+                                      children: <Widget>[
                                         Container(
                                           color: const Color(0xFF1B3744),
                                           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
                                           child: const Row(
-                                            children: [
+                                            children: <Widget>[
                                               SizedBox(
                                                 width: 54,
                                                 child: Text(
@@ -768,7 +771,7 @@ jobs:
                                             color: isSpecial ? const Color(0xFF332914) : Colors.transparent,
                                             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                                             child: Row(
-                                              children: [
+                                              children: <Widget>[
                                                 SizedBox(
                                                   width: 54,
                                                   child: Text(
@@ -833,11 +836,11 @@ jobs:
                                         border: Border.all(color: Colors.white12),
                                       ),
                                       child: Row(
-                                        children: [
+                                        children: <Widget>[
                                           Expanded(
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
+                                              children: <Widget>[
                                                 Text(
                                                   _thu(d),
                                                   style: const TextStyle(
@@ -871,7 +874,7 @@ jobs:
                   selectedItemColor: Colors.white,
                   unselectedItemColor: Colors.white60,
                   onTap: (idx) => setState(() => _tab = idx),
-                  items: const [
+                  items: const <BottomNavigationBarItem>[
                     BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Dò ngay'),
                     BottomNavigationBarItem(icon: Icon(Icons.calendar_month), label: 'Lịch quay'),
                   ],
@@ -879,7 +882,10 @@ jobs:
               );
             }
           }
-          EOF
+          """
+
+          Path("lib/main.dart").write_text(code, encoding="utf-8")
+          PYEOF
 
       - name: Get dependencies
         run: flutter pub get
