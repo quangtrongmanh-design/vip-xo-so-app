@@ -90,12 +90,14 @@ jobs:
                   applicationId "com.vip.xoso"
                   minSdkVersion 24
                   targetSdkVersion 36
-                  versionCode 4
-                  versionName "6.5"
+                  versionCode 5
+                  versionName "6.6"
               }
 
               buildTypes {
                   release {
+                      minifyEnabled false
+                      shrinkResources false
                       signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
                   }
               }
@@ -125,7 +127,7 @@ jobs:
           name: vip_xo_so_app
           description: "Ứng dụng Dò số VIP COFFEE"
           publish_to: 'none'
-          version: 1.0.2+4
+          version: 1.0.2+5
 
           environment:
             sdk: '>=3.0.0 <4.0.0'
