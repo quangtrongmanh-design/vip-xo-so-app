@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -50,13 +51,17 @@ class AppOpenAdManager {
         },
         onAdDismissedFullScreenContent: (ad) {
           _isShowingAd = false;
-          ad.dispose();
+          try {
+            ad.dispose();
+          } catch (_) {}
           _appOpenAd = null;
           loadAd();
         },
         onAdFailedToShowFullScreenContent: (ad, error) {
           _isShowingAd = false;
-          ad.dispose();
+          try {
+            ad.dispose();
+          } catch (_) {}
           _appOpenAd = null;
           loadAd();
         },
@@ -70,14 +75,24 @@ class AppOpenAdManager {
       _appOpenAd = null;
     }
   }
+
+  void dispose() {
+    try {
+      _appOpenAd?.dispose();
+    } catch (_) {}
+    _appOpenAd = null;
+  }
 }
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await MobileAds.instance.initialize();
-  } catch (_) {}
-  runApp(const MyApp());
+void main() {
+  FlutterError.onError = (FlutterErrorDetails details) {};
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    try {
+      await MobileAds.instance.initialize().timeout(const Duration(seconds: 6));
+    } catch (_) {}
+    runApp(const MyApp());
+  }, (error, stack) {});
 }
 
 class MyApp extends StatefulWidget {
@@ -114,6 +129,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _appOpenAdManager.dispose();
     super.dispose();
   }
 
@@ -969,20 +985,26 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                               Expanded(
                                 child: Text(
                                   '${item['so']}',
+                                  textAlign: TextAlign.center,
                                   style: TextStyle(
                                     color: isSpecial
                                         ? const Color(0xFFFFD700)
                                         : Colors.white,
                                     fontWeight: FontWeight.bold,
                                     fontSize: isSpecial ? 15 : 13,
-                                    letterSpacing: 0.8,
                                   ),
                                 ),
                               ),
-                              Text(
-                                '${item['tien']}',
-                                style: const TextStyle(
-                                    color: Colors.white60, fontSize: 10.5),
+                              SizedBox(
+                                width: 48,
+                                child: Text(
+                                  '${item['tien']}',
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 11,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -1004,54 +1026,40 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
       DateTime.saturday,
       DateTime.sunday,
     ];
+
     return ListView.builder(
       padding: const EdgeInsets.all(10),
       itemCount: days.length,
       itemBuilder: (context, index) {
-        final wd = days[index];
-        final stations = weeklySchedule[wd] ?? [];
-        final sampleDate = DateTime.now()
-            .add(Duration(days: (wd - DateTime.now().weekday + 7) % 7));
+        final weekday = days[index];
+        final stations = weeklySchedule[weekday] ?? [];
+        final sampleDate = DateTime(2026, 12, 7 + index);
         return Container(
-          margin: const EdgeInsets.only(bottom: 7),
-          padding: const EdgeInsets.all(9),
+          margin: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: const Color(0xFF13323B),
             borderRadius: BorderRadius.circular(7),
             border: Border.all(color: Colors.white12),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(
-                _weekdayLabel(sampleDate),
-                style: const TextStyle(
-                  color: Color(0xFFFFD700),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
+              SizedBox(
+                width: 72,
+                child: Text(
+                  _weekdayLabel(sampleDate),
+                  style: const TextStyle(
+                    color: Color(0xFFFFD700),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12.5,
+                  ),
                 ),
               ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: stations
-                    .map(
-                      (st) => Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF183B46),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          st,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 11),
-                        ),
-                      ),
-                    )
-                    .toList(),
+              Expanded(
+                child: Text(
+                  stations.join(' • '),
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
               ),
             ],
           ),
@@ -1068,21 +1076,20 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
           currentIndex = index;
         });
       },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
           Icon(
             icon,
             size: 18,
-            color: active ? const Color(0xFFFFD700) : Colors.white54,
+            color: active ? const Color(0xFFFFD700) : Colors.white60,
           ),
-          const SizedBox(height: 2),
+          const SizedBox(width: 5),
           Text(
             label,
             style: TextStyle(
-              fontSize: 10,
-              color: active ? const Color(0xFFFFD700) : Colors.white54,
+              color: active ? const Color(0xFFFFD700) : Colors.white60,
               fontWeight: active ? FontWeight.bold : FontWeight.normal,
+              fontSize: 12,
             ),
           ),
         ],
