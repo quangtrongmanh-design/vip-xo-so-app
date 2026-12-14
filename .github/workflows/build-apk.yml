@@ -31,25 +31,69 @@ jobs:
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > upload-keystore.jks
 
-      - name: Prepare Project & Gradle (Preserve Existing Repo Icons)
+      - name: Prepare Project, Icons & App Name
         run: |
-          mkdir -p /tmp/repo_backup
-          for p in assets android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi android/app/src/main/res/drawable android/app/src/main/res/drawable-night; do
-            if [ -d "$p" ]; then
-              mkdir -p "/tmp/repo_backup/$p"
-              cp -r "$p"/. "/tmp/repo_backup/$p/"
-            fi
-          done
+          rm -rf /tmp/repo_snapshot
+          mkdir -p /tmp/repo_snapshot
+          cp -R . /tmp/repo_snapshot/
+          rm -rf /tmp/repo_snapshot/.git
 
           rm -rf android test pubspec.yaml
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
 
-          for p in assets android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi android/app/src/main/res/drawable android/app/src/main/res/drawable-night; do
-            if [ -d "/tmp/repo_backup/$p" ]; then
-              mkdir -p "$p"
-              cp -r "/tmp/repo_backup/$p"/. "$p/"
-            fi
-          done
+          python3 - << 'PYEOF'
+          import shutil
+          from pathlib import Path
+
+          snap = Path("/tmp/repo_snapshot")
+          res_root = Path("android/app/src/main/res")
+
+          # 1. Sao chep moi thu muc/file mipmap, drawable, assets co san tu repo goc
+          for src_folder in [
+              snap / "android/app/src/main/res",
+              snap / "assets",
+          ]:
+              if not src_folder.exists():
+                  continue
+              for item in src_folder.rglob("*"):
+                  if item.is_file() and item.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".xml"}:
+                      rel = item.relative_to(src_folder)
+                      if src_folder.name == "res":
+                          if rel.parts and (rel.parts[0].startswith("mipmap") or rel.parts[0].startswith("drawable")):
+                              dest = res_root / rel
+                              dest.parent.mkdir(parents=True, exist_ok=True)
+                              shutil.copy2(item, dest)
+                      else:
+                          dest = Path("assets") / rel
+                          dest.parent.mkdir(parents=True, exist_ok=True)
+                          shutil.copy2(item, dest)
+
+          # 2. Neu co file anh icon/logo o bat ky dau trong repo thi dong bo vao ic_launcher.png cac mipmap
+          icon_candidates = []
+          for f in snap.rglob("*"):
+              if f.is_file() and f.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+                  name_l = f.name.lower()
+                  if any(k in name_l for k in ["icon", "logo", "doso", "do_so", "launcher", "vip"]):
+                      icon_candidates.append(f)
+
+          def pick_best_icon(folder_key: str):
+              for f in icon_candidates:
+                  if folder_key in str(f.parent).lower():
+                      return f
+              for f in icon_candidates:
+                  if "xxxhdpi" in str(f.parent).lower() or "xxhdpi" in str(f.parent).lower():
+                      return f
+              return icon_candidates[0] if icon_candidates else None
+
+          if icon_candidates:
+              for mip in ["mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi"]:
+                  chosen = pick_best_icon(mip)
+                  target_dir = res_root / mip
+                  if chosen and target_dir.exists():
+                      target_dir.mkdir(parents=True, exist_ok=True)
+                      for out_name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
+                          shutil.copy2(chosen, target_dir / out_name)
+          PYEOF
 
           cp upload-keystore.jks android/upload-keystore.jks
 
@@ -64,11 +108,17 @@ jobs:
           from pathlib import Path
           import re
 
+          # Dat ten app chinh xac la "Dò Số" o moi cho
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
           if manifest_path.exists():
               m_text = manifest_path.read_text(encoding="utf-8")
-              m_text = re.sub(r'android:label="[^"]*"', 'android:label="Dò Số"', m_text, count=1)
+              m_text = re.sub(r'android:label="[^"]*"', 'android:label="Dò Số"', m_text)
               manifest_path.write_text(m_text, encoding="utf-8")
+
+          for strings_path in Path("android/app/src/main/res").rglob("strings.xml"):
+              s_text = strings_path.read_text(encoding="utf-8")
+              s_text = re.sub(r'<string name="app_name">[^<]*</string>', '<string name="app_name">Dò Số</string>', s_text)
+              strings_path.write_text(s_text, encoding="utf-8")
 
           gradle_path = Path("android/app/build.gradle")
           if not gradle_path.exists():
@@ -85,10 +135,10 @@ jobs:
           text = re.sub(r'(plugins\s*\{.*?\n\})', r'\1\n' + signing_block, text, count=1, flags=re.DOTALL)
           text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
           text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
-          text = text.replace("versionCode = flutter.versionCode", "versionCode = 17")
-          text = text.replace("versionCode flutter.versionCode", "versionCode 17")
-          text = text.replace('versionName = flutter.versionName', 'versionName = "7.8"')
-          text = text.replace('versionName flutter.versionName', 'versionName "7.8"')
+          text = text.replace("versionCode = flutter.versionCode", "versionCode = 18")
+          text = text.replace("versionCode flutter.versionCode", "versionCode 18")
+          text = text.replace('versionName = flutter.versionName', 'versionName = "7.9"')
+          text = text.replace('versionName flutter.versionName', 'versionName "7.9"')
           text = re.sub(
               r'release\s*\{.*?signingConfig\s*=?\s*signingConfigs\.debug\s*\}',
               """release {
@@ -115,7 +165,7 @@ jobs:
           name: vip_xo_so_app
           description: "Dò Số - VIP COFFEE"
           publish_to: 'none'
-          version: 1.0.2+17
+          version: 1.0.2+18
 
           environment:
             sdk: '>=3.0.0 <4.0.0'
@@ -180,7 +230,7 @@ jobs:
           }
 
           class _XoSoMainShellState extends State<XoSoMainShell> {
-            static const String _appVersionLabel = 'v7.8 Pro';
+            static const String _appVersionLabel = 'v7.9 Pro';
 
             int _tab = 0;
             bool _showBanner = true;
@@ -281,9 +331,6 @@ jobs:
             String _dateDash(DateTime d) =>
                 '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
 
-            String _dateSlash(DateTime d) =>
-                '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
             List _buildEmptyRows() {
               return [
                 {'giai': 'G8', 'so': '--', 'gia': '100k'},
@@ -299,15 +346,19 @@ jobs:
             }
 
             String? _matchPrizeKey(String rawLabel) {
-              final u = rawLabel.toUpperCase().replaceAll(RegExp(r'[^A-ZÀ-Ỹ0-9]'), ' ').replaceAll(RegExp(r'\\s+'), ' ').trim();
-              if (u == 'G8' || u == '8' || u == 'G 8' || u.contains('GIẢI 8') || u.contains('GIẢI TÁM')) return 'G8';
-              if (u == 'G7' || u == '7' || u == 'G 7' || u.contains('GIẢI 7') || u.contains('GIẢI BẢY')) return 'G7';
-              if (u == 'G6' || u == '6' || u == 'G 6' || u.contains('GIẢI 6') || u.contains('GIẢI SÁU')) return 'G6';
-              if (u == 'G5' || u == '5' || u == 'G 5' || u.contains('GIẢI 5') || u.contains('GIẢI NĂM')) return 'G5';
-              if (u == 'G4' || u == '4' || u == 'G 4' || u.contains('GIẢI 4') || u.contains('GIẢI TƯ')) return 'G4';
-              if (u == 'G3' || u == '3' || u == 'G 3' || u.contains('GIẢI 3') || u.contains('GIẢI BA')) return 'G3';
-              if (u == 'G2' || u == '2' || u == 'G 2' || u.contains('GIẢI 2') || u.contains('GIẢI NHÌ')) return 'G2';
-              if (u == 'G1' || u == '1' || u == 'G 1' || u.contains('GIẢI 1') || u.contains('GIẢI NHẤT')) return 'G1';
+              final u = rawLabel
+                  .toUpperCase()
+                  .replaceAll(RegExp(r'[^A-ZÀ-Ỹ0-9]'), ' ')
+                  .replaceAll(RegExp(r'\\s+'), ' ')
+                  .trim();
+              if (u == 'G8' || u == '8' || u == 'G 8' || u.contains('GIẢI 8') || u.contains('GIẢI TÁM') || u.contains('GIAI 8')) return 'G8';
+              if (u == 'G7' || u == '7' || u == 'G 7' || u.contains('GIẢI 7') || u.contains('GIẢI BẢY') || u.contains('GIAI 7')) return 'G7';
+              if (u == 'G6' || u == '6' || u == 'G 6' || u.contains('GIẢI 6') || u.contains('GIẢI SÁU') || u.contains('GIAI 6')) return 'G6';
+              if (u == 'G5' || u == '5' || u == 'G 5' || u.contains('GIẢI 5') || u.contains('GIẢI NĂM') || u.contains('GIAI 5')) return 'G5';
+              if (u == 'G4' || u == '4' || u == 'G 4' || u.contains('GIẢI 4') || u.contains('GIẢI TƯ') || u.contains('GIAI 4')) return 'G4';
+              if (u == 'G3' || u == '3' || u == 'G 3' || u.contains('GIẢI 3') || u.contains('GIẢI BA') || u.contains('GIAI 3')) return 'G3';
+              if (u == 'G2' || u == '2' || u == 'G 2' || u.contains('GIẢI 2') || u.contains('GIẢI NHÌ') || u.contains('GIAI 2')) return 'G2';
+              if (u == 'G1' || u == '1' || u == 'G 1' || u.contains('GIẢI 1') || u.contains('GIẢI NHẤT') || u.contains('GIAI 1')) return 'G1';
               if (u == 'ĐB' || u == 'DB' || u == 'GĐB' || u == 'GDB' || u.contains('ĐẶC BIỆT') || u.contains('DAC BIET')) return 'ĐB';
               return null;
             }
@@ -357,10 +408,19 @@ jobs:
                 return exact.length > maxCount ? exact.sublist(0, maxCount) : exact;
               }
 
+              final anyNums = RegExp(r'\\b\\d{2,6}\\b')
+                  .allMatches(cleaned)
+                  .map((m) => m.group(0)!)
+                  .where((tok) => tok.length >= 2 && tok.length <= 6)
+                  .toList();
+              if (anyNums.isNotEmpty) {
+                return anyNums.length > maxCount ? anyNums.sublist(0, maxCount) : anyNums;
+              }
+
               final digitsOnly = cleaned.replaceAll(RegExp(r'\\D'), '');
-              if (digitsOnly.length >= expectedLen && digitsOnly.length % expectedLen == 0) {
+              if (digitsOnly.length >= expectedLen) {
                 final chunks = <String>[];
-                for (var i = 0; i < digitsOnly.length && chunks.length < maxCount; i += expectedLen) {
+                for (var i = 0; i + expectedLen <= digitsOnly.length && chunks.length < maxCount; i += expectedLen) {
                   chunks.add(digitsOnly.substring(i, i + expectedLen));
                 }
                 if (chunks.isNotEmpty) return chunks;
@@ -369,32 +429,23 @@ jobs:
               return <String>[];
             }
 
-            List? _extractFromDocument(String htmlBody, DateTime d, String station, {required bool isSingleStationPage}) {
+            List? _extractFromDocument(String htmlBody, String station, {required bool isSingleStationPage}) {
               final doc = html_parser.parse(htmlBody);
               final tables = doc.querySelectorAll('table');
-              if (tables.isEmpty) return null;
-
-              final dateSlash = _dateSlash(d);
-              final dateDash = _dateDash(d);
-              final shortDate = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
 
               List? bestRows;
               var bestScore = -1;
 
               for (final tbl in tables) {
+                final rows = tbl.querySelectorAll('tr');
+                if (rows.length < 6) continue;
+
                 final prev1 = tbl.previousElementSibling?.text ?? '';
                 final prev2 = tbl.previousElementSibling?.previousElementSibling?.text ?? '';
                 final parentHeader = tbl.parent?.querySelector('h1, h2, h3, .title, .box-title')?.text ?? '';
                 final contextText = '$prev2 $prev1 $parentHeader ${tbl.text}'
                     .replaceAll(RegExp(r'\\s+'), ' ')
                     .toLowerCase();
-
-                final hasFullDate = contextText.contains(dateSlash) || contextText.contains(dateDash);
-                final hasShortDate = contextText.contains(shortDate);
-                if (!hasFullDate && !hasShortDate) continue;
-
-                final rows = tbl.querySelectorAll('tr');
-                if (rows.length < 8) continue;
 
                 int stationColIdx = -1;
                 var totalHeaderCols = 0;
@@ -408,10 +459,6 @@ jobs:
                     }
                   }
                   if (stationColIdx != -1) break;
-                }
-
-                if (!isSingleStationPage && totalHeaderCols >= 3 && stationColIdx == -1) {
-                  continue;
                 }
 
                 final prizeData = {
@@ -445,7 +492,7 @@ jobs:
                   String targetCellText;
                   if (stationColIdx > 0 && stationColIdx < cells.length) {
                     targetCellText = cells[stationColIdx].text;
-                  } else if (isSingleStationPage || cells.length == 2) {
+                  } else if (isSingleStationPage || cells.length == 2 || stationColIdx == -1) {
                     final otherIdx = labelCellIdx == 0 ? 1 : 0;
                     targetCellText = cells[otherIdx].text;
                   } else {
@@ -463,29 +510,29 @@ jobs:
                   if (prizeData[k]!.isNotEmpty) filledCount++;
                 }
 
-                if (filledCount >= 7 && prizeData['ĐB']!.isNotEmpty) {
+                if (filledCount >= 5) {
                   var score = filledCount * 10;
-                  if (hasFullDate) score += 40;
-                  if (stationColIdx > 0) score += 30;
+                  if (stationColIdx > 0) score += 35;
                   if (_matchesStationText(contextText, station)) score += 20;
+                  if (prizeData['ĐB']!.isNotEmpty) score += 15;
 
                   if (score > bestScore) {
                     bestScore = score;
                     final g4List = prizeData['G4']!;
                     final g4Formatted = g4List.length > 4
                         ? '${g4List.sublist(0, 4).join(' • ')} •\\n${g4List.sublist(4).join(' • ')}'
-                        : g4List.join(' • ');
+                        : (g4List.isEmpty ? '----- • -----' : g4List.join(' • '));
 
                     bestRows = [
-                      {'giai': 'G8', 'so': prizeData['G8']!.join(' • '), 'gia': '100k'},
-                      {'giai': 'G7', 'so': prizeData['G7']!.join(' • '), 'gia': '200k'},
-                      {'giai': 'G6', 'so': prizeData['G6']!.join(' • '), 'gia': '400k'},
-                      {'giai': 'G5', 'so': prizeData['G5']!.join(' • '), 'gia': '1tr'},
+                      {'giai': 'G8', 'so': prizeData['G8']!.isEmpty ? '--' : prizeData['G8']!.join(' • '), 'gia': '100k'},
+                      {'giai': 'G7', 'so': prizeData['G7']!.isEmpty ? '---' : prizeData['G7']!.join(' • '), 'gia': '200k'},
+                      {'giai': 'G6', 'so': prizeData['G6']!.isEmpty ? '---- • ---- • ----' : prizeData['G6']!.join(' • '), 'gia': '400k'},
+                      {'giai': 'G5', 'so': prizeData['G5']!.isEmpty ? '----' : prizeData['G5']!.join(' • '), 'gia': '1tr'},
                       {'giai': 'G4', 'so': g4Formatted, 'gia': '3tr'},
-                      {'giai': 'G3', 'so': prizeData['G3']!.join(' • '), 'gia': '10tr'},
-                      {'giai': 'G2', 'so': prizeData['G2']!.join(' • '), 'gia': '15tr'},
-                      {'giai': 'G1', 'so': prizeData['G1']!.join(' • '), 'gia': '30tr'},
-                      {'giai': 'ĐB', 'so': prizeData['ĐB']!.join(' • '), 'gia': '2 tỷ'},
+                      {'giai': 'G3', 'so': prizeData['G3']!.isEmpty ? '----- • -----' : prizeData['G3']!.join(' • '), 'gia': '10tr'},
+                      {'giai': 'G2', 'so': prizeData['G2']!.isEmpty ? '-----' : prizeData['G2']!.join(' • '), 'gia': '15tr'},
+                      {'giai': 'G1', 'so': prizeData['G1']!.isEmpty ? '-----' : prizeData['G1']!.join(' • '), 'gia': '30tr'},
+                      {'giai': 'ĐB', 'so': prizeData['ĐB']!.isEmpty ? '------' : prizeData['ĐB']!.join(' • '), 'gia': '2 tỷ'},
                     ];
                   }
                 }
@@ -525,10 +572,10 @@ jobs:
                           'User-Agent': 'Mozilla/5.0 (Linux; Android 14; SM-A256E) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36',
                         },
                       )
-                      .timeout(const Duration(seconds: 10));
+                      .timeout(const Duration(seconds: 12));
 
                   if (response.statusCode == 200 && response.body.isNotEmpty) {
-                    final parsed = _extractFromDocument(response.body, _date, _station, isSingleStationPage: isSingle);
+                    final parsed = _extractFromDocument(response.body, _station, isSingleStationPage: isSingle);
                     if (parsed != null) {
                       foundRows = parsed;
                       hasLive = true;
@@ -547,10 +594,10 @@ jobs:
                 _loading = false;
                 if (hasLive) {
                   _currentRows = foundRows;
-                  _sourceText = 'Đã trích xuất đủ $countFilled/9 giải từ xsmn.mobi';
+                  _sourceText = 'Đã trích xuất $countFilled/9 giải từ xsmn.mobi';
                 } else {
                   _currentRows = _buildEmptyRows();
-                  _sourceText = 'Chưa có kết quả ngày ${_fmtDate(_date)} trên xsmn.mobi';
+                  _sourceText = 'Chưa tải được dữ liệu ngày ${_fmtDate(_date)} từ xsmn.mobi';
                 }
               });
             }
@@ -595,19 +642,19 @@ jobs:
             Widget _buildHeader() {
               return Container(
                 color: const Color(0xFF122832),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 child: Row(
                   children: [
                     Container(
-                      width: 34,
-                      height: 34,
+                      width: 32,
+                      height: 32,
                       decoration: BoxDecoration(
                         color: const Color(0xFFD93829),
-                        borderRadius: BorderRadius.circular(7),
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(Icons.confirmation_number, color: Colors.white, size: 20),
+                      child: const Icon(Icons.confirmation_number, color: Colors.white, size: 18),
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 8),
                     const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -615,11 +662,11 @@ jobs:
                         children: [
                           Text(
                             'Dò Số',
-                            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white, height: 1.15),
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white, height: 1.1),
                           ),
                           Text(
                             '$_appVersionLabel • Lịch chuẩn XSMN',
-                            style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.15),
+                            style: TextStyle(fontSize: 11, color: Colors.white70, height: 1.1),
                           ),
                         ],
                       ),
@@ -627,19 +674,19 @@ jobs:
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                       onPressed: _fetchFromXsmnMobi,
-                      icon: const Icon(Icons.refresh, color: Colors.white70, size: 20),
+                      icon: const Icon(Icons.refresh, color: Colors.white70, size: 19),
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                       onPressed: () => _showInfoDialog(
                         'Cài đặt & Thông tin',
                         'Dò Số $_appVersionLabel • Nguồn xsmn.mobi\\nVIP COFFEE – Liên hệ QC: 0819914199',
                       ),
-                      icon: const Icon(Icons.settings, color: Colors.white70, size: 20),
+                      icon: const Icon(Icons.settings, color: Colors.white70, size: 19),
                     ),
                   ],
                 ),
@@ -650,10 +697,10 @@ jobs:
               if (!_showBanner) return const SizedBox.shrink();
               return Container(
                 color: const Color(0xFFFFE082),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 child: Row(
                   children: [
-                    const Icon(Icons.local_fire_department, color: Color(0xFFE65100), size: 16),
+                    const Icon(Icons.local_fire_department, color: Color(0xFFE65100), size: 15),
                     const SizedBox(width: 5),
                     const Expanded(
                       child: Text(
@@ -661,7 +708,7 @@ jobs:
                         style: TextStyle(
                           color: Color(0xFF1A1A1A),
                           fontWeight: FontWeight.w700,
-                          fontSize: 12,
+                          fontSize: 11.5,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -672,7 +719,7 @@ jobs:
                         'Hotline / Liên hệ quảng cáo: 0819914199',
                       ),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFFB300),
                           borderRadius: BorderRadius.circular(4),
@@ -682,7 +729,7 @@ jobs:
                           style: TextStyle(
                             color: Colors.black,
                             fontWeight: FontWeight.bold,
-                            fontSize: 10.5,
+                            fontSize: 10,
                           ),
                         ),
                       ),
@@ -690,7 +737,67 @@ jobs:
                     const SizedBox(width: 5),
                     InkWell(
                       onTap: () => setState(() => _showBanner = false),
-                      child: const Icon(Icons.close, color: Colors.black87, size: 16),
+                      child: const Icon(Icons.close, color: Colors.black87, size: 15),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            Widget _buildTabSwitchBar() {
+              return Container(
+                color: const Color(0xFF122832),
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => setState(() => _tab = 0),
+                        child: Container(
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: _tab == 0 ? const Color(0xFF2196F3) : const Color(0xFF172F3A),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: _tab == 0 ? const Color(0xFF64B5F6) : Colors.white12),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.search, size: 15, color: Colors.white),
+                              SizedBox(width: 5),
+                              Text(
+                                'Dò ngay',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => setState(() => _tab = 1),
+                        child: Container(
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: _tab == 1 ? const Color(0xFF2196F3) : const Color(0xFF172F3A),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: _tab == 1 ? const Color(0xFF64B5F6) : Colors.white12),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.calendar_month, size: 15, color: Colors.white),
+                              SizedBox(width: 5),
+                              Text(
+                                'Lịch quay',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -710,7 +817,7 @@ jobs:
                 child: Column(
                   children: [
                     Container(
-                      height: 30,
+                      height: 28,
                       decoration: const BoxDecoration(
                         color: Color(0xFF1B3744),
                         border: Border(bottom: BorderSide(color: borderColor, width: 1)),
@@ -718,12 +825,12 @@ jobs:
                       child: Row(
                         children: [
                           Container(
-                            width: 48,
+                            width: 46,
                             alignment: Alignment.center,
                             decoration: const BoxDecoration(
                               border: Border(right: BorderSide(color: borderColor, width: 1)),
                             ),
-                            child: const Text('Giải', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                            child: const Text('Giải', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                           ),
                           Expanded(
                             child: Container(
@@ -731,13 +838,13 @@ jobs:
                               decoration: const BoxDecoration(
                                 border: Border(right: BorderSide(color: borderColor, width: 1)),
                               ),
-                              child: const Text('Kết quả', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                              child: const Text('Kết quả', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
                           const SizedBox(
-                            width: 58,
+                            width: 56,
                             child: Center(
-                              child: Text('Trị giá', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                              child: Text('Trị giá', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
                         ],
@@ -762,7 +869,7 @@ jobs:
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Container(
-                                width: 48,
+                                width: 46,
                                 alignment: Alignment.center,
                                 decoration: const BoxDecoration(
                                   border: Border(right: BorderSide(color: borderColor, width: 1)),
@@ -771,7 +878,7 @@ jobs:
                                   (r['giai'] ?? '').toString(),
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 13,
+                                    fontSize: 12.5,
                                     color: isSpecial ? const Color(0xFFFF7043) : Colors.white,
                                   ),
                                 ),
@@ -790,7 +897,7 @@ jobs:
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        fontSize: isSpecial ? 16.5 : (isG4 ? 12.5 : 14),
+                                        fontSize: isSpecial ? 16 : (isG4 ? 12 : 13.5),
                                         height: 1.15,
                                         color: isSpecial ? const Color(0xFFFF7043) : const Color(0xFFFFD54F),
                                       ),
@@ -799,11 +906,11 @@ jobs:
                                 ),
                               ),
                               SizedBox(
-                                width: 58,
+                                width: 56,
                                 child: Center(
                                   child: Text(
                                     (r['gia'] ?? '').toString(),
-                                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                    style: const TextStyle(color: Colors.white70, fontSize: 11.5),
                                   ),
                                 ),
                               ),
@@ -819,7 +926,7 @@ jobs:
 
             Widget _buildDoNgayTab(String activeStation, List<String> stations) {
               return Padding(
-                padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -831,17 +938,17 @@ jobs:
                             children: [
                               Text(
                                 'Ngày (${_thu(_date)})',
-                                style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                                style: const TextStyle(color: Colors.white70, fontSize: 11),
                               ),
-                              const SizedBox(height: 3),
+                              const SizedBox(height: 2),
                               InkWell(
                                 onTap: _pickDate,
                                 child: Container(
-                                  height: 36,
-                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  height: 34,
+                                  padding: const EdgeInsets.symmetric(horizontal: 9),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF172F3A),
-                                    borderRadius: BorderRadius.circular(7),
+                                    borderRadius: BorderRadius.circular(6),
                                     border: Border.all(color: Colors.white24),
                                   ),
                                   child: Row(
@@ -849,9 +956,9 @@ jobs:
                                     children: [
                                       Text(
                                         _fmtDate(_date),
-                                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                                        style: const TextStyle(color: Colors.white, fontSize: 12.5),
                                       ),
-                                      const Icon(Icons.calendar_today, size: 14, color: Colors.white54),
+                                      const Icon(Icons.calendar_today, size: 13, color: Colors.white54),
                                     ],
                                   ),
                                 ),
@@ -866,15 +973,15 @@ jobs:
                             children: [
                               const Text(
                                 'Đài theo lịch',
-                                style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                                style: TextStyle(color: Colors.white70, fontSize: 11),
                               ),
-                              const SizedBox(height: 3),
+                              const SizedBox(height: 2),
                               Container(
-                                height: 36,
-                                padding: const EdgeInsets.symmetric(horizontal: 9),
+                                height: 34,
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF172F3A),
-                                  borderRadius: BorderRadius.circular(7),
+                                  borderRadius: BorderRadius.circular(6),
                                   border: Border.all(color: Colors.white24),
                                 ),
                                 child: DropdownButtonHideUnderline(
@@ -887,7 +994,7 @@ jobs:
                                         .map(
                                           (s) => DropdownMenuItem<String>(
                                             value: s,
-                                            child: Text(s, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                                            child: Text(s, style: const TextStyle(color: Colors.white, fontSize: 12.5)),
                                           ),
                                         )
                                         .toList(),
@@ -908,26 +1015,26 @@ jobs:
                         ),
                       ],
                     ),
-                    const SizedBox(height: 7),
+                    const SizedBox(height: 6),
                     SizedBox(
-                      height: 36,
+                      height: 34,
                       child: ElevatedButton(
                         onPressed: _loading ? null : _fetchFromXsmnMobi,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF2196F3),
                           foregroundColor: Colors.white,
                           padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
                         child: Text(
                           _loading ? 'ĐANG DÒ...' : 'DÒ NGAY',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, letterSpacing: 0.5),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 0.5),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 7),
+                    const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
                       decoration: BoxDecoration(
                         color: const Color(0xFFECEFF1),
                         borderRadius: BorderRadius.circular(5),
@@ -938,19 +1045,19 @@ jobs:
                         style: const TextStyle(
                           color: Color(0xFFB71C1C),
                           fontWeight: FontWeight.bold,
-                          fontSize: 12.5,
+                          fontSize: 12,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
                       _sourceText,
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                      style: const TextStyle(color: Colors.white70, fontSize: 10.5),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     Expanded(child: _buildResultTable()),
                   ],
                 ),
@@ -1035,26 +1142,10 @@ jobs:
                     children: [
                       _buildHeader(),
                       _buildPromoBanner(),
+                      _buildTabSwitchBar(),
                       Expanded(
                         child: _tab == 0 ? _buildDoNgayTab(activeStation, stations) : _buildLichQuayTab(),
                       ),
-                    ],
-                  ),
-                ),
-                bottomNavigationBar: SizedBox(
-                  height: 52,
-                  child: BottomNavigationBar(
-                    currentIndex: _tab,
-                    backgroundColor: const Color(0xFF122832),
-                    selectedItemColor: const Color(0xFFFFD54F),
-                    unselectedItemColor: Colors.white60,
-                    selectedFontSize: 11.5,
-                    unselectedFontSize: 11.5,
-                    iconSize: 20,
-                    onTap: (idx) => setState(() => _tab = idx),
-                    items: const [
-                      BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Dò ngay'),
-                      BottomNavigationBarItem(icon: Icon(Icons.calendar_month), label: 'Lịch quay'),
                     ],
                   ),
                 ),
