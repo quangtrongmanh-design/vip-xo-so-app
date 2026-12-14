@@ -71,51 +71,51 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           if gradle_path.exists():
               gradle_txt = """plugins {
-  id "com.android.application"
-  id "kotlin-android"
-  id "dev.flutter.flutter-gradle-plugin"
-}
-
-android {
-  namespace "com.vip.xoso"
-  compileSdkVersion flutter.compileSdkVersion
-
-  defaultConfig {
-      applicationId "com.vip.xoso"
-      minSdkVersion 24
-      targetSdkVersion flutter.targetSdkVersion
-      versionCode 8
-      versionName "6.3"
-  }
-
-  signingConfigs {
-      release {
-          def keystorePropertiesFile = rootProject.file("key.properties")
-          def keystoreProperties = new Properties()
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-              keyAlias keystoreProperties['keyAlias']
-              keyPassword keystoreProperties['keyPassword']
-              storeFile file(keystoreProperties['storeFile'])
-              storePassword keystoreProperties['storePassword']
+              id "com.android.application"
+              id "kotlin-android"
+              id "dev.flutter.flutter-gradle-plugin"
           }
-      }
-  }
 
-  buildTypes {
-      release {
-          def keystorePropertiesFile = rootProject.file("key.properties")
-          signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
-          minifyEnabled false
-          shrinkResources false
-      }
-  }
-}
+          android {
+              namespace "com.vip.xoso"
+              compileSdkVersion flutter.compileSdkVersion
 
-flutter {
-  source '../..'
-}
-"""
+              defaultConfig {
+                  applicationId "com.vip.xoso"
+                  minSdkVersion 24
+                  targetSdkVersion flutter.targetSdkVersion
+                  versionCode 8
+                  versionName "6.3"
+              }
+
+              signingConfigs {
+                  release {
+                      def keystorePropertiesFile = rootProject.file("key.properties")
+                      def keystoreProperties = new Properties()
+                      if (keystorePropertiesFile.exists()) {
+                          keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+                          keyAlias keystoreProperties['keyAlias']
+                          keyPassword keystoreProperties['keyPassword']
+                          storeFile file(keystoreProperties['storeFile'])
+                          storePassword keystoreProperties['storePassword']
+                      }
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      def keystorePropertiesFile = rootProject.file("key.properties")
+                      signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+                      minifyEnabled false
+                      shrinkResources false
+                  }
+              }
+          }
+
+          flutter {
+              source '../..'
+          }
+          """
               gradle_path.write_text(gradle_txt, encoding="utf-8")
           PYEOF
 
