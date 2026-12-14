@@ -1,4 +1,33 @@
-- name: Khoi phuc Keystore va chuan hoa Android v2
+name: Build Android AAB & APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.1'
+          channel: 'stable'
+          cache: true
+
+      - name: Khoi phuc Keystore va chuan hoa Android v2
         run: |
           mkdir -p /tmp/backup
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > /tmp/backup/upload-keystore.jks
@@ -123,3 +152,23 @@
           """
               gradle_path.write_text(gradle_txt, encoding="utf-8")
           PYEOF
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build file AAB va APK phat hanh
+        run: |
+          flutter build appbundle --release
+          flutter build apk --release
+
+      - name: Tai file AAB ve
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+
+      - name: Tai file APK ve
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
