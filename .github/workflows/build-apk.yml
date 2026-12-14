@@ -49,6 +49,26 @@ jobs:
           from pathlib import Path
           import re
 
+          settings_gradle = Path("android/settings.gradle")
+          if settings_gradle.exists():
+              stxt = settings_gradle.read_text(encoding="utf-8")
+              stxt = re.sub(
+                  r'(id\s+"com\.android\.application"\s+version\s+")[^"]+(")',
+                  r'\g<1>8.3.2\g<2>',
+                  stxt,
+              )
+              settings_gradle.write_text(stxt, encoding="utf-8")
+
+          wrapper_props = Path("android/gradle/wrapper/gradle-wrapper.properties")
+          if wrapper_props.exists():
+              wtxt = wrapper_props.read_text(encoding="utf-8")
+              wtxt = re.sub(
+                  r'gradle-[0-9.]+-(all|bin)\.zip',
+                  'gradle-8.4-all.zip',
+                  wtxt,
+              )
+              wrapper_props.write_text(wtxt, encoding="utf-8")
+
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           if manifest.exists():
               txt = manifest.read_text(encoding="utf-8")
