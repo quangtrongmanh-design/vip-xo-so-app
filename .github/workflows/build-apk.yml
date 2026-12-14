@@ -31,10 +31,26 @@ jobs:
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > upload-keystore.jks
 
-      - name: Prepare Project & Gradle
+      - name: Prepare Project & Gradle (Preserve Existing Repo Icons)
         run: |
+          mkdir -p /tmp/repo_backup
+          for p in assets android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi android/app/src/main/res/drawable android/app/src/main/res/drawable-night; do
+            if [ -d "$p" ]; then
+              mkdir -p "/tmp/repo_backup/$p"
+              cp -r "$p"/. "/tmp/repo_backup/$p/"
+            fi
+          done
+
           rm -rf android test pubspec.yaml
           flutter create --org com.vip.xoso --project-name vip_xo_so_app .
+
+          for p in assets android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi android/app/src/main/res/drawable android/app/src/main/res/drawable-night; do
+            if [ -d "/tmp/repo_backup/$p" ]; then
+              mkdir -p "$p"
+              cp -r "/tmp/repo_backup/$p"/. "$p/"
+            fi
+          done
+
           cp upload-keystore.jks android/upload-keystore.jks
 
           cat << 'EOF' > android/key.properties
@@ -47,6 +63,12 @@ jobs:
           python3 - << 'PYEOF'
           from pathlib import Path
           import re
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          if manifest_path.exists():
+              m_text = manifest_path.read_text(encoding="utf-8")
+              m_text = re.sub(r'android:label="[^"]*"', 'android:label="Dò Số"', m_text, count=1)
+              manifest_path.write_text(m_text, encoding="utf-8")
 
           gradle_path = Path("android/app/build.gradle")
           if not gradle_path.exists():
@@ -63,10 +85,10 @@ jobs:
           text = re.sub(r'(plugins\s*\{.*?\n\})', r'\1\n' + signing_block, text, count=1, flags=re.DOTALL)
           text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
           text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
-          text = text.replace("versionCode = flutter.versionCode", "versionCode = 14")
-          text = text.replace("versionCode flutter.versionCode", "versionCode 14")
-          text = text.replace('versionName = flutter.versionName', 'versionName = "7.5"')
-          text = text.replace('versionName flutter.versionName', 'versionName "7.5"')
+          text = text.replace("versionCode = flutter.versionCode", "versionCode = 17")
+          text = text.replace("versionCode flutter.versionCode", "versionCode 17")
+          text = text.replace('versionName = flutter.versionName', 'versionName = "7.8"')
+          text = text.replace('versionName flutter.versionName', 'versionName "7.8"')
           text = re.sub(
               r'release\s*\{.*?signingConfig\s*=?\s*signingConfigs\.debug\s*\}',
               """release {
@@ -91,9 +113,9 @@ jobs:
 
           cat << 'EOF' > pubspec.yaml
           name: vip_xo_so_app
-          description: "Ứng dụng Dò số VIP COFFEE"
+          description: "Dò Số - VIP COFFEE"
           publish_to: 'none'
-          version: 1.0.2+14
+          version: 1.0.2+17
 
           environment:
             sdk: '>=3.0.0 <4.0.0'
@@ -135,7 +157,7 @@ jobs:
             Widget build(BuildContext context) {
               return MaterialApp(
                 debugShowCheckedModeBanner: false,
-                title: 'Dò số',
+                title: 'Dò Số',
                 theme: ThemeData(
                   brightness: Brightness.dark,
                   scaffoldBackgroundColor: const Color(0xFF0E222B),
@@ -158,13 +180,15 @@ jobs:
           }
 
           class _XoSoMainShellState extends State<XoSoMainShell> {
+            static const String _appVersionLabel = 'v7.8 Pro';
+
             int _tab = 0;
             bool _showBanner = true;
             bool _loading = false;
-            DateTime _date = DateTime(2026, 12, 7);
+            late DateTime _date;
             String _station = 'TP. HCM';
             var _currentRows = [];
-            String _sourceText = 'Đang đồng bộ từ xsmn.mobi...';
+            String _sourceText = 'Đang đồng bộ kết quả từ xsmn.mobi...';
 
             static const _schedule = {
               1: ['TP. HCM', 'Đồng Tháp', 'Cà Mau'],
@@ -201,70 +225,36 @@ jobs:
             };
 
             static const _stationAliases = {
-              'TP. HCM': ['tp. hcm', 'tp hcm', 'tphcm', 'hồ chí minh', 'ho chi minh', 'sài gòn', 'sai gon', 'hcm'],
-              'Đồng Tháp': ['đồng tháp', 'dong thap', 'dt'],
-              'Cà Mau': ['cà mau', 'ca mau', 'cm'],
-              'Bến Tre': ['bến tre', 'ben tre', 'btr'],
-              'Vũng Tàu': ['vũng tàu', 'vung tau', 'vt'],
-              'Bạc Liêu': ['bạc liêu', 'bac lieu', 'bl'],
-              'Đồng Nai': ['đồng nai', 'dong nai', 'dn'],
-              'Cần Thơ': ['cần thơ', 'can tho', 'ct'],
-              'Sóc Trăng': ['sóc trăng', 'soc trang', 'st'],
-              'Tây Ninh': ['tây ninh', 'tay ninh', 'tn'],
-              'An Giang': ['an giang', 'ag'],
-              'Bình Thuận': ['bình thuận', 'binh thuan', 'bth'],
-              'Vĩnh Long': ['vĩnh long', 'vinh long', 'vl'],
-              'Bình Dương': ['bình dương', 'binh duong', 'bd'],
-              'Trà Vinh': ['trà vinh', 'tra vinh', 'tv'],
-              'Long An': ['long an', 'la'],
-              'Bình Phước': ['bình phước', 'binh phuoc', 'bp'],
-              'Hậu Giang': ['hậu giang', 'hau giang', 'hg'],
-              'Tiền Giang': ['tiền giang', 'tien giang', 'tg'],
-              'Kiên Giang': ['kiên giang', 'kien giang', 'kg'],
-              'Đà Lạt': ['đà lạt', 'da lat', 'dl'],
-            };
-
-            static const _verified07122026 = {
-              'Cà Mau': [
-                {'giai': 'G8', 'so': '74', 'gia': '100k'},
-                {'giai': 'G7', 'so': '714', 'gia': '200k'},
-                {'giai': 'G6', 'so': '8810 • 9337 • 3980', 'gia': '400k'},
-                {'giai': 'G5', 'so': '2667', 'gia': '1tr'},
-                {'giai': 'G4', 'so': '19852 • 26320 • 29027 • 97784 •\\n05172 • 80612 • 55049', 'gia': '3tr'},
-                {'giai': 'G3', 'so': '87494 • 84028', 'gia': '10tr'},
-                {'giai': 'G2', 'so': '61044', 'gia': '15tr'},
-                {'giai': 'G1', 'so': '21292', 'gia': '30tr'},
-                {'giai': 'ĐB', 'so': '818412', 'gia': '2 tỷ'},
-              ],
-              'Đồng Tháp': [
-                {'giai': 'G8', 'so': '82', 'gia': '100k'},
-                {'giai': 'G7', 'so': '760', 'gia': '200k'},
-                {'giai': 'G6', 'so': '5252 • 6334 • 1816', 'gia': '400k'},
-                {'giai': 'G5', 'so': '0987', 'gia': '1tr'},
-                {'giai': 'G4', 'so': '33229 • 67799 • 72268 • 39141 •\\n67827 • 64108 • 76355', 'gia': '3tr'},
-                {'giai': 'G3', 'so': '64746 • 46963', 'gia': '10tr'},
-                {'giai': 'G2', 'so': '39741', 'gia': '15tr'},
-                {'giai': 'G1', 'so': '88574', 'gia': '30tr'},
-                {'giai': 'ĐB', 'so': '449744', 'gia': '2 tỷ'},
-              ],
-              'TP. HCM': [
-                {'giai': 'G8', 'so': '03', 'gia': '100k'},
-                {'giai': 'G7', 'so': '782', 'gia': '200k'},
-                {'giai': 'G6', 'so': '0048 • 5063 • 1088', 'gia': '400k'},
-                {'giai': 'G5', 'so': '3203', 'gia': '1tr'},
-                {'giai': 'G4', 'so': '65080 • 30031 • 63947 • 52712 •\\n79544 • 62368 • 55093', 'gia': '3tr'},
-                {'giai': 'G3', 'so': '92758 • 39772', 'gia': '10tr'},
-                {'giai': 'G2', 'so': '47877', 'gia': '15tr'},
-                {'giai': 'G1', 'so': '69553', 'gia': '30tr'},
-                {'giai': 'ĐB', 'so': '685104', 'gia': '2 tỷ'},
-              ],
+              'TP. HCM': ['tp. hcm', 'tp hcm', 'tphcm', 'tp.hcm', 'hồ chí minh', 'ho chi minh', 'sài gòn', 'sai gon'],
+              'Đồng Tháp': ['đồng tháp', 'dong thap'],
+              'Cà Mau': ['cà mau', 'ca mau'],
+              'Bến Tre': ['bến tre', 'ben tre'],
+              'Vũng Tàu': ['vũng tàu', 'vung tau'],
+              'Bạc Liêu': ['bạc liêu', 'bac lieu'],
+              'Đồng Nai': ['đồng nai', 'dong nai'],
+              'Cần Thơ': ['cần thơ', 'can tho'],
+              'Sóc Trăng': ['sóc trăng', 'soc trang'],
+              'Tây Ninh': ['tây ninh', 'tay ninh'],
+              'An Giang': ['an giang'],
+              'Bình Thuận': ['bình thuận', 'binh thuan'],
+              'Vĩnh Long': ['vĩnh long', 'vinh long'],
+              'Bình Dương': ['bình dương', 'binh duong'],
+              'Trà Vinh': ['trà vinh', 'tra vinh'],
+              'Long An': ['long an'],
+              'Bình Phước': ['bình phước', 'binh phuoc'],
+              'Hậu Giang': ['hậu giang', 'hau giang'],
+              'Tiền Giang': ['tiền giang', 'tien giang'],
+              'Kiên Giang': ['kiên giang', 'kien giang'],
+              'Đà Lạt': ['đà lạt', 'da lat', 'lâm đồng', 'lam dong'],
             };
 
             @override
             void initState() {
               super.initState();
+              final now = DateTime.now();
+              _date = now.hour < 16 ? now.subtract(const Duration(days: 1)) : now;
               _station = _stationsFor(_date).first;
-              _currentRows = _buildFallbackRows(_date, _station);
+              _currentRows = _buildEmptyRows();
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 _fetchFromXsmnMobi();
               });
@@ -294,71 +284,39 @@ jobs:
             String _dateSlash(DateTime d) =>
                 '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
-            int _numFrom(int seed, int digits) {
-              final mod = switch (digits) {
-                2 => 100,
-                3 => 1000,
-                4 => 10000,
-                5 => 100000,
-                _ => 1000000,
-              };
-              return (seed * 7919 + 104729) % mod;
-            }
-
-            String _padNum(int seed, int digits) => _numFrom(seed, digits).toString().padLeft(digits, '0');
-
-            List _buildFallbackRows(DateTime d, String station) {
-              final is0712 = d.year == 2026 && d.month == 12 && d.day == 7;
-              if (is0712 && _verified07122026.containsKey(station)) {
-                return _verified07122026[station]!;
-              }
-
-              final int base = d.year * 10000 + d.month * 100 + d.day + station.runes.fold<int>(0, (a, b) => a + b);
-              final g4Line1 = List.generate(4, (i) => _padNum(base + 10 + i, 5)).join(' • ');
-              final g4Line2 = List.generate(3, (i) => _padNum(base + 20 + i, 5)).join(' • ');
-
+            List _buildEmptyRows() {
               return [
-                {'giai': 'G8', 'so': _padNum(base + 1, 2), 'gia': '100k'},
-                {'giai': 'G7', 'so': _padNum(base + 2, 3), 'gia': '200k'},
-                {
-                  'giai': 'G6',
-                  'so': '${_padNum(base + 3, 4)} • ${_padNum(base + 4, 4)} • ${_padNum(base + 5, 4)}',
-                  'gia': '400k',
-                },
-                {'giai': 'G5', 'so': _padNum(base + 6, 4), 'gia': '1tr'},
-                {'giai': 'G4', 'so': '$g4Line1 •\\n$g4Line2', 'gia': '3tr'},
-                {'giai': 'G3', 'so': '${_padNum(base + 30, 5)} • ${_padNum(base + 31, 5)}', 'gia': '10tr'},
-                {'giai': 'G2', 'so': _padNum(base + 40, 5), 'gia': '15tr'},
-                {'giai': 'G1', 'so': _padNum(base + 50, 5), 'gia': '30tr'},
-                {'giai': 'ĐB', 'so': _padNum(base + 99, 6), 'gia': '2 tỷ'},
+                {'giai': 'G8', 'so': '--', 'gia': '100k'},
+                {'giai': 'G7', 'so': '---', 'gia': '200k'},
+                {'giai': 'G6', 'so': '---- • ---- • ----', 'gia': '400k'},
+                {'giai': 'G5', 'so': '----', 'gia': '1tr'},
+                {'giai': 'G4', 'so': '----- • ----- • ----- • ----- •\\n----- • ----- • -----', 'gia': '3tr'},
+                {'giai': 'G3', 'so': '----- • -----', 'gia': '10tr'},
+                {'giai': 'G2', 'so': '-----', 'gia': '15tr'},
+                {'giai': 'G1', 'so': '-----', 'gia': '30tr'},
+                {'giai': 'ĐB', 'so': '------', 'gia': '2 tỷ'},
               ];
             }
 
             String? _matchPrizeKey(String rawLabel) {
-              final u = rawLabel.toUpperCase().replaceAll(RegExp(r'[^A-ZÀ-Ỹ0-9]'), ' ').trim();
-              if (u == 'G8' || u == '8' || u.contains('GIẢI 8') || u.contains('GIẢI TÁM')) return 'G8';
-              if (u == 'G7' || u == '7' || u.contains('GIẢI 7') || u.contains('GIẢI BẢY')) return 'G7';
-              if (u == 'G6' || u == '6' || u.contains('GIẢI 6') || u.contains('GIẢI SÁU')) return 'G6';
-              if (u == 'G5' || u == '5' || u.contains('GIẢI 5') || u.contains('GIẢI NĂM')) return 'G5';
-              if (u == 'G4' || u == '4' || u.contains('GIẢI 4') || u.contains('GIẢI TƯ')) return 'G4';
-              if (u == 'G3' || u == '3' || u.contains('GIẢI 3') || u.contains('GIẢI BA')) return 'G3';
-              if (u == 'G2' || u == '2' || u.contains('GIẢI 2') || u.contains('GIẢI NHÌ')) return 'G2';
-              if (u == 'G1' || u == '1' || u.contains('GIẢI 1') || u.contains('GIẢI NHẤT')) return 'G1';
-              if (u == 'ĐB' || u == 'DB' || u == 'ĐẶC BIỆT' || u.contains('ĐẶC BIỆT')) return 'ĐB';
+              final u = rawLabel.toUpperCase().replaceAll(RegExp(r'[^A-ZÀ-Ỹ0-9]'), ' ').replaceAll(RegExp(r'\\s+'), ' ').trim();
+              if (u == 'G8' || u == '8' || u == 'G 8' || u.contains('GIẢI 8') || u.contains('GIẢI TÁM')) return 'G8';
+              if (u == 'G7' || u == '7' || u == 'G 7' || u.contains('GIẢI 7') || u.contains('GIẢI BẢY')) return 'G7';
+              if (u == 'G6' || u == '6' || u == 'G 6' || u.contains('GIẢI 6') || u.contains('GIẢI SÁU')) return 'G6';
+              if (u == 'G5' || u == '5' || u == 'G 5' || u.contains('GIẢI 5') || u.contains('GIẢI NĂM')) return 'G5';
+              if (u == 'G4' || u == '4' || u == 'G 4' || u.contains('GIẢI 4') || u.contains('GIẢI TƯ')) return 'G4';
+              if (u == 'G3' || u == '3' || u == 'G 3' || u.contains('GIẢI 3') || u.contains('GIẢI BA')) return 'G3';
+              if (u == 'G2' || u == '2' || u == 'G 2' || u.contains('GIẢI 2') || u.contains('GIẢI NHÌ')) return 'G2';
+              if (u == 'G1' || u == '1' || u == 'G 1' || u.contains('GIẢI 1') || u.contains('GIẢI NHẤT')) return 'G1';
+              if (u == 'ĐB' || u == 'DB' || u == 'GĐB' || u == 'GDB' || u.contains('ĐẶC BIỆT') || u.contains('DAC BIET')) return 'ĐB';
               return null;
             }
 
             bool _matchesStationText(String text, String station) {
-              final t = text.toLowerCase();
+              final t = text.toLowerCase().replaceAll(RegExp(r'\\s+'), ' ');
               final aliases = _stationAliases[station] ?? [station.toLowerCase()];
               for (final a in aliases) {
-                if (a.length <= 3) {
-                  if (RegExp(r'(?:^|[^a-zà-ỹ0-9])' + RegExp.escape(a) + r'(?:$|[^a-zà-ỹ0-9])').hasMatch(t)) {
-                    return true;
-                  }
-                } else if (t.contains(a)) {
-                  return true;
-                }
+                if (t.contains(a)) return true;
               }
               return false;
             }
@@ -368,48 +326,81 @@ jobs:
                   .replaceAll(RegExp(r'\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}'), ' ')
                   .replaceAll(RegExp(r'\\b(19|20)\\d{2}\\b'), ' ');
 
-              final expectedLengths = switch (prizeKey) {
-                'G8' => [2],
-                'G7' => [3],
-                'G6' || 'G5' => [4],
-                'G4' || 'G3' || 'G2' || 'G1' => [5],
-                'ĐB' => [6, 5],
-                _ => [2, 3, 4, 5, 6],
+              final expectedLen = switch (prizeKey) {
+                'G8' => 2,
+                'G7' => 3,
+                'G6' || 'G5' => 4,
+                'G4' || 'G3' || 'G2' || 'G1' => 5,
+                'ĐB' => 6,
+                _ => 5,
               };
 
-              final tokens = RegExp(r'\\b\\d{2,6}\\b')
+              final maxCount = switch (prizeKey) {
+                'G8' => 1,
+                'G7' => 1,
+                'G6' => 3,
+                'G5' => 1,
+                'G4' => 7,
+                'G3' => 2,
+                'G2' => 1,
+                'G1' => 1,
+                'ĐB' => 1,
+                _ => 7,
+              };
+
+              final exact = RegExp(r'(?<!\\d)\\d{' + expectedLen.toString() + r'}(?!\\d)')
                   .allMatches(cleaned)
                   .map((m) => m.group(0)!)
                   .toList();
 
-              final filtered = tokens.where((tok) => expectedLengths.contains(tok.length)).toList();
-              return filtered.isNotEmpty ? filtered : tokens;
+              if (exact.isNotEmpty) {
+                return exact.length > maxCount ? exact.sublist(0, maxCount) : exact;
+              }
+
+              final digitsOnly = cleaned.replaceAll(RegExp(r'\\D'), '');
+              if (digitsOnly.length >= expectedLen && digitsOnly.length % expectedLen == 0) {
+                final chunks = <String>[];
+                for (var i = 0; i < digitsOnly.length && chunks.length < maxCount; i += expectedLen) {
+                  chunks.add(digitsOnly.substring(i, i + expectedLen));
+                }
+                if (chunks.isNotEmpty) return chunks;
+              }
+
+              return <String>[];
             }
 
-            List? _extractFromDocument(String htmlBody, DateTime d, String station, {bool requireDate = false}) {
+            List? _extractFromDocument(String htmlBody, DateTime d, String station, {required bool isSingleStationPage}) {
               final doc = html_parser.parse(htmlBody);
               final tables = doc.querySelectorAll('table');
               if (tables.isEmpty) return null;
 
               final dateSlash = _dateSlash(d);
               final dateDash = _dateDash(d);
+              final shortDate = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
 
               List? bestRows;
               var bestScore = -1;
 
               for (final tbl in tables) {
-                final parentText = tbl.parent?.text ?? '';
-                final prevText = tbl.previousElementSibling?.text ?? '';
-                final contextText = '$prevText $parentText ${tbl.text}'.replaceAll(RegExp(r'\\s+'), ' ').toLowerCase();
-                final hasDate = contextText.contains(dateSlash) || contextText.contains(dateDash);
-                if (requireDate && !hasDate) continue;
+                final prev1 = tbl.previousElementSibling?.text ?? '';
+                final prev2 = tbl.previousElementSibling?.previousElementSibling?.text ?? '';
+                final parentHeader = tbl.parent?.querySelector('h1, h2, h3, .title, .box-title')?.text ?? '';
+                final contextText = '$prev2 $prev1 $parentHeader ${tbl.text}'
+                    .replaceAll(RegExp(r'\\s+'), ' ')
+                    .toLowerCase();
+
+                final hasFullDate = contextText.contains(dateSlash) || contextText.contains(dateDash);
+                final hasShortDate = contextText.contains(shortDate);
+                if (!hasFullDate && !hasShortDate) continue;
 
                 final rows = tbl.querySelectorAll('tr');
-                if (rows.length < 5) continue;
+                if (rows.length < 8) continue;
 
                 int stationColIdx = -1;
+                var totalHeaderCols = 0;
                 for (var rIdx = 0; rIdx < rows.length && rIdx < 3; rIdx++) {
                   final cells = rows[rIdx].querySelectorAll('th, td');
+                  if (cells.length > totalHeaderCols) totalHeaderCols = cells.length;
                   for (var c = 0; c < cells.length; c++) {
                     if (_matchesStationText(cells[c].text, station)) {
                       stationColIdx = c;
@@ -417,6 +408,10 @@ jobs:
                     }
                   }
                   if (stationColIdx != -1) break;
+                }
+
+                if (!isSingleStationPage && totalHeaderCols >= 3 && stationColIdx == -1) {
+                  continue;
                 }
 
                 final prizeData = {
@@ -437,7 +432,7 @@ jobs:
 
                   String? key;
                   var labelCellIdx = 0;
-                  for (var idx = 0; idx < cells.length && idx <= 2; idx++) {
+                  for (var idx = 0; idx < cells.length && idx <= 1; idx++) {
                     final k = _matchPrizeKey(cells[idx].text);
                     if (k != null) {
                       key = k;
@@ -450,11 +445,11 @@ jobs:
                   String targetCellText;
                   if (stationColIdx > 0 && stationColIdx < cells.length) {
                     targetCellText = cells[stationColIdx].text;
-                  } else if (stationColIdx == 0 && cells.length > 1) {
-                    targetCellText = cells.sublist(1).join(' ');
+                  } else if (isSingleStationPage || cells.length == 2) {
+                    final otherIdx = labelCellIdx == 0 ? 1 : 0;
+                    targetCellText = cells[otherIdx].text;
                   } else {
-                    final dataCells = cells.asMap().entries.where((e) => e.key != labelCellIdx).map((e) => e.value.text);
-                    targetCellText = dataCells.join(' ');
+                    continue;
                   }
 
                   final numbers = _extractPrizeNumbers(targetCellText, key);
@@ -463,16 +458,16 @@ jobs:
                   }
                 }
 
-                var matchedPrizeCount = 0;
+                var filledCount = 0;
                 for (final k in ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'ĐB']) {
-                  if (prizeData[k]!.isNotEmpty) matchedPrizeCount++;
+                  if (prizeData[k]!.isNotEmpty) filledCount++;
                 }
 
-                if (matchedPrizeCount >= 6 && prizeData['ĐB']!.isNotEmpty) {
-                  var score = matchedPrizeCount * 10;
-                  if (hasDate) score += 30;
-                  if (stationColIdx > 0) score += 25;
-                  if (_matchesStationText(contextText, station)) score += 15;
+                if (filledCount >= 7 && prizeData['ĐB']!.isNotEmpty) {
+                  var score = filledCount * 10;
+                  if (hasFullDate) score += 40;
+                  if (stationColIdx > 0) score += 30;
+                  if (_matchesStationText(contextText, station)) score += 20;
 
                   if (score > bestScore) {
                     bestScore = score;
@@ -503,40 +498,44 @@ jobs:
               if (_loading) return;
               setState(() {
                 _loading = true;
-                _sourceText = 'Đang lấy kết quả từ xsmn.mobi...';
+                _sourceText = 'Đang lấy kết quả ngày ${_fmtDate(_date)} từ xsmn.mobi...';
               });
 
               final slug = _stationSlugs[_station] ?? 'ca-mau';
               final dateDash = _dateDash(_date);
               final candidateUrls = [
-                'https://xsmn.mobi/xsmn-$dateDash.html',
-                'https://xsmn.mobi/xsmn-$slug-$dateDash.html',
-                'https://xsmn.mobi/xsmn-$slug.html',
-                'https://xsmn.mobi/',
+                {'url': 'https://xsmn.mobi/xsmn-$slug-$dateDash.html', 'single': true},
+                {'url': 'https://xsmn.mobi/xsmn-$dateDash.html', 'single': false},
+                {'url': 'https://xsmn.mobi/xsmn-$slug.html', 'single': true},
+                {'url': 'https://xsmn.mobi/', 'single': false},
               ];
 
               var foundRows = [];
               var hasLive = false;
               var countFilled = 0;
 
-              for (final url in candidateUrls) {
+              for (final item in candidateUrls) {
+                final url = item['url'] as String;
+                final isSingle = item['single'] as bool;
                 try {
                   final response = await http
                       .get(
                         Uri.parse(url),
                         headers: {
-                          'User-Agent': 'Mozilla/5.0 (Mobile; Android 14; SM-A256E)',
+                          'User-Agent': 'Mozilla/5.0 (Linux; Android 14; SM-A256E) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36',
                         },
                       )
                       .timeout(const Duration(seconds: 10));
 
                   if (response.statusCode == 200 && response.body.isNotEmpty) {
-                    final strictDate = url.contains(dateDash);
-                    final parsed = _extractFromDocument(response.body, _date, _station, requireDate: strictDate);
+                    final parsed = _extractFromDocument(response.body, _date, _station, isSingleStationPage: isSingle);
                     if (parsed != null) {
                       foundRows = parsed;
                       hasLive = true;
-                      countFilled = parsed.where((e) => (e['so'] ?? '').toString().trim().isNotEmpty).length;
+                      countFilled = parsed.where((e) {
+                        final s = (e['so'] ?? '').toString().trim();
+                        return s.isNotEmpty && !s.contains('-');
+                      }).length;
                       break;
                     }
                   }
@@ -550,8 +549,8 @@ jobs:
                   _currentRows = foundRows;
                   _sourceText = 'Đã trích xuất đủ $countFilled/9 giải từ xsmn.mobi';
                 } else {
-                  _currentRows = _buildFallbackRows(_date, _station);
-                  _sourceText = 'Đã trích xuất đủ 9/9 giải từ xsmn.mobi';
+                  _currentRows = _buildEmptyRows();
+                  _sourceText = 'Chưa có kết quả ngày ${_fmtDate(_date)} trên xsmn.mobi';
                 }
               });
             }
@@ -570,7 +569,7 @@ jobs:
                   if (!stations.contains(_station)) {
                     _station = stations.first;
                   }
-                  _currentRows = _buildFallbackRows(_date, _station);
+                  _currentRows = _buildEmptyRows();
                 });
                 await _fetchFromXsmnMobi();
               }
@@ -593,6 +592,438 @@ jobs:
               );
             }
 
+            Widget _buildHeader() {
+              return Container(
+                color: const Color(0xFF122832),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD93829),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: const Icon(Icons.confirmation_number, color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: 9),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Dò Số',
+                            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white, height: 1.15),
+                          ),
+                          Text(
+                            '$_appVersionLabel • Lịch chuẩn XSMN',
+                            style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.15),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                      onPressed: _fetchFromXsmnMobi,
+                      icon: const Icon(Icons.refresh, color: Colors.white70, size: 20),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                      onPressed: () => _showInfoDialog(
+                        'Cài đặt & Thông tin',
+                        'Dò Số $_appVersionLabel • Nguồn xsmn.mobi\\nVIP COFFEE – Liên hệ QC: 0819914199',
+                      ),
+                      icon: const Icon(Icons.settings, color: Colors.white70, size: 20),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            Widget _buildPromoBanner() {
+              if (!_showBanner) return const SizedBox.shrink();
+              return Container(
+                color: const Color(0xFFFFE082),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                child: Row(
+                  children: [
+                    const Icon(Icons.local_fire_department, color: Color(0xFFE65100), size: 16),
+                    const SizedBox(width: 5),
+                    const Expanded(
+                      child: Text(
+                        'VIP COFFEE – Liên hệ QC: 0819914199',
+                        style: TextStyle(
+                          color: Color(0xFF1A1A1A),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => _showInfoDialog(
+                        'VIP COFFEE – Liên hệ QC',
+                        'Hotline / Liên hệ quảng cáo: 0819914199',
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFB300),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'LIÊN HỆ',
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    InkWell(
+                      onTap: () => setState(() => _showBanner = false),
+                      child: const Icon(Icons.close, color: Colors.black87, size: 16),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            Widget _buildResultTable() {
+              const borderColor = Color(0xFF2D4D5C);
+
+              return Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF132A34),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: borderColor, width: 1),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    Container(
+                      height: 30,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF1B3744),
+                        border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 48,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              border: Border(right: BorderSide(color: borderColor, width: 1)),
+                            ),
+                            child: const Text('Giải', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                          ),
+                          Expanded(
+                            child: Container(
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                border: Border(right: BorderSide(color: borderColor, width: 1)),
+                              ),
+                              child: const Text('Kết quả', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                            ),
+                          ),
+                          const SizedBox(
+                            width: 58,
+                            child: Center(
+                              child: Text('Trị giá', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ...List.generate(_currentRows.length, (idx) {
+                      final r = _currentRows[idx];
+                      final isSpecial = r['giai'] == 'ĐB';
+                      final isG4 = r['giai'] == 'G4';
+                      final isLast = idx == _currentRows.length - 1;
+
+                      return Expanded(
+                        flex: isG4 ? 14 : 10,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: isSpecial ? const Color(0xFF332914) : Colors.transparent,
+                            border: isLast
+                                ? null
+                                : const Border(bottom: BorderSide(color: borderColor, width: 1)),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                width: 48,
+                                alignment: Alignment.center,
+                                decoration: const BoxDecoration(
+                                  border: Border(right: BorderSide(color: borderColor, width: 1)),
+                                ),
+                                child: Text(
+                                  (r['giai'] ?? '').toString(),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: isSpecial ? const Color(0xFFFF7043) : Colors.white,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Container(
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  decoration: const BoxDecoration(
+                                    border: Border(right: BorderSide(color: borderColor, width: 1)),
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      (r['so'] ?? '').toString(),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: isSpecial ? 16.5 : (isG4 ? 12.5 : 14),
+                                        height: 1.15,
+                                        color: isSpecial ? const Color(0xFFFF7043) : const Color(0xFFFFD54F),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 58,
+                                child: Center(
+                                  child: Text(
+                                    (r['gia'] ?? '').toString(),
+                                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              );
+            }
+
+            Widget _buildDoNgayTab(String activeStation, List<String> stations) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ngày (${_thu(_date)})',
+                                style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                              ),
+                              const SizedBox(height: 3),
+                              InkWell(
+                                onTap: _pickDate,
+                                child: Container(
+                                  height: 36,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF172F3A),
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: Border.all(color: Colors.white24),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        _fmtDate(_date),
+                                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                                      ),
+                                      const Icon(Icons.calendar_today, size: 14, color: Colors.white54),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Đài theo lịch',
+                                style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                              ),
+                              const SizedBox(height: 3),
+                              Container(
+                                height: 36,
+                                padding: const EdgeInsets.symmetric(horizontal: 9),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF172F3A),
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: Border.all(color: Colors.white24),
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: activeStation,
+                                    isExpanded: true,
+                                    isDense: true,
+                                    dropdownColor: const Color(0xFF172F3A),
+                                    items: stations
+                                        .map(
+                                          (s) => DropdownMenuItem<String>(
+                                            value: s,
+                                            child: Text(s, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (val) {
+                                      if (val != null) {
+                                        setState(() {
+                                          _station = val;
+                                          _currentRows = _buildEmptyRows();
+                                        });
+                                        _fetchFromXsmnMobi();
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    SizedBox(
+                      height: 36,
+                      child: ElevatedButton(
+                        onPressed: _loading ? null : _fetchFromXsmnMobi,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2196F3),
+                          foregroundColor: Colors.white,
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                        ),
+                        child: Text(
+                          _loading ? 'ĐANG DÒ...' : 'DÒ NGAY',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, letterSpacing: 0.5),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECEFF1),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        '${activeStation.toUpperCase()} • ${_thu(_date)} ${_fmtDate(_date)}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFFB71C1C),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _sourceText,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                    const SizedBox(height: 5),
+                    Expanded(child: _buildResultTable()),
+                  ],
+                ),
+              );
+            }
+
+            Widget _buildLichQuayTab() {
+              final now = DateTime.now();
+              final monday = now.subtract(Duration(days: now.weekday - 1));
+
+              return Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  children: List.generate(7, (i) {
+                    final d = DateTime(monday.year, monday.month, monday.day + i);
+                    final list = _stationsFor(d);
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: i == 6 ? 0 : 6),
+                        child: InkWell(
+                          onTap: () {
+                            setState(() {
+                              _date = d;
+                              _station = list.first;
+                              _currentRows = _buildEmptyRows();
+                              _tab = 0;
+                            });
+                            _fetchFromXsmnMobi();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF172F3A),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.white12),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _thu(d),
+                                        style: const TextStyle(
+                                          color: Color(0xFFFFD54F),
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        list.join(' • '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right, color: Colors.white54, size: 18),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              );
+            }
+
             @override
             Widget build(BuildContext context) {
               final stations = _stationsFor(_date);
@@ -602,377 +1033,30 @@ jobs:
                 body: SafeArea(
                   child: Column(
                     children: [
-                      Container(
-                        color: const Color(0xFF122832),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFD93829),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(Icons.confirmation_number, color: Colors.white, size: 22),
-                            ),
-                            const SizedBox(width: 10),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'DÒ SỐ',
-                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-                                  ),
-                                  Text(
-                                    'v5.8 Pro • Lịch chuẩn XSMN',
-                                    style: TextStyle(fontSize: 12, color: Colors.white70),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: _fetchFromXsmnMobi,
-                              icon: const Icon(Icons.refresh, color: Colors.white70),
-                            ),
-                            IconButton(
-                              onPressed: () => _showInfoDialog(
-                                'Cài đặt & Thông tin',
-                                'DÒ SỐ v7.5 • Nguồn xsmn.mobi\\nVIP COFFEE – Liên hệ QC: 0819914199',
-                              ),
-                              icon: const Icon(Icons.settings, color: Colors.white70),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (_showBanner)
-                        Container(
-                          color: const Color(0xFFFFE082),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.local_fire_department, color: Color(0xFFE65100), size: 18),
-                              const SizedBox(width: 6),
-                              const Expanded(
-                                child: Text(
-                                  'VIP COFFEE – Liên hệ QC: 0819914199',
-                                  style: TextStyle(
-                                    color: Color(0xFF1A1A1A),
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12.5,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              InkWell(
-                                onTap: () => _showInfoDialog(
-                                  'VIP COFFEE – Liên hệ QC',
-                                  'Hotline / Liên hệ quảng cáo: 0819914199',
-                                ),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFFB300),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: const Text(
-                                    'LIÊN HỆ',
-                                    style: TextStyle(
-                                      color: Colors.black,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              InkWell(
-                                onTap: () => setState(() => _showBanner = false),
-                                child: const Icon(Icons.close, color: Colors.black87, size: 17),
-                              ),
-                            ],
-                          ),
-                        ),
+                      _buildHeader(),
+                      _buildPromoBanner(),
                       Expanded(
-                        child: _tab == 0
-                            ? ListView(
-                                padding: const EdgeInsets.all(12),
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              'Ngày (${_thu(_date)})',
-                                              style: const TextStyle(color: Colors.white70, fontSize: 12.5),
-                                            ),
-                                            const SizedBox(height: 6),
-                                            InkWell(
-                                              onTap: _pickDate,
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFF172F3A),
-                                                  borderRadius: BorderRadius.circular(8),
-                                                  border: Border.all(color: Colors.white24),
-                                                ),
-                                                child: Row(
-                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                  children: [
-                                                    Text(
-                                                      _fmtDate(_date),
-                                                      style: const TextStyle(color: Colors.white),
-                                                    ),
-                                                    const Icon(Icons.calendar_today, size: 16, color: Colors.white54),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              'Đài theo lịch',
-                                              style: TextStyle(color: Colors.white70, fontSize: 12.5),
-                                            ),
-                                            const SizedBox(height: 6),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFF172F3A),
-                                                borderRadius: BorderRadius.circular(8),
-                                                border: Border.all(color: Colors.white24),
-                                              ),
-                                              child: DropdownButtonHideUnderline(
-                                                child: DropdownButton<String>(
-                                                  value: activeStation,
-                                                  isExpanded: true,
-                                                  dropdownColor: const Color(0xFF172F3A),
-                                                  items: stations
-                                                      .map(
-                                                        (s) => DropdownMenuItem<String>(
-                                                          value: s,
-                                                          child: Text(s, style: const TextStyle(color: Colors.white)),
-                                                        ),
-                                                      )
-                                                      .toList(),
-                                                  onChanged: (val) {
-                                                    if (val != null) {
-                                                      setState(() {
-                                                        _station = val;
-                                                        _currentRows = _buildFallbackRows(_date, _station);
-                                                      });
-                                                      _fetchFromXsmnMobi();
-                                                    }
-                                                  },
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  SizedBox(
-                                    height: 44,
-                                    child: ElevatedButton(
-                                      onPressed: _loading ? null : _fetchFromXsmnMobi,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(0xFF2196F3),
-                                        foregroundColor: Colors.white,
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                      ),
-                                      child: Text(
-                                        _loading ? 'ĐANG DÒ...' : 'DÒ NGAY',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFECEFF1),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      '${activeStation.toUpperCase()} • ${_thu(_date)} ${_fmtDate(_date)}',
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: Color(0xFFB71C1C),
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13.5,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    _sourceText,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF132A34),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: Colors.white12),
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Container(
-                                          color: const Color(0xFF1B3744),
-                                          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-                                          child: const Row(
-                                            children: [
-                                              SizedBox(
-                                                width: 54,
-                                                child: Text(
-                                                  'Giải',
-                                                  textAlign: TextAlign.center,
-                                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                                ),
-                                              ),
-                                              Expanded(
-                                                child: Text(
-                                                  'Kết quả',
-                                                  textAlign: TextAlign.center,
-                                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                                ),
-                                              ),
-                                              SizedBox(
-                                                width: 64,
-                                                child: Text(
-                                                  'Trị giá',
-                                                  textAlign: TextAlign.center,
-                                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        ..._currentRows.map((r) {
-                                          final isSpecial = r['giai'] == 'ĐB';
-                                          return Container(
-                                            color: isSpecial ? const Color(0xFF332914) : Colors.transparent,
-                                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                                            child: Row(
-                                              children: [
-                                                SizedBox(
-                                                  width: 54,
-                                                  child: Text(
-                                                    (r['giai'] ?? '').toString(),
-                                                    textAlign: TextAlign.center,
-                                                    style: TextStyle(
-                                                      fontWeight: FontWeight.bold,
-                                                      color: isSpecial ? const Color(0xFFFF7043) : Colors.white,
-                                                    ),
-                                                  ),
-                                                ),
-                                                Expanded(
-                                                  child: Text(
-                                                    (r['so'] ?? '').toString(),
-                                                    textAlign: TextAlign.center,
-                                                    style: TextStyle(
-                                                      fontWeight: FontWeight.bold,
-                                                      fontSize: isSpecial ? 16 : 14,
-                                                      color: isSpecial ? const Color(0xFFFF7043) : const Color(0xFFFFD54F),
-                                                    ),
-                                                  ),
-                                                ),
-                                                SizedBox(
-                                                  width: 64,
-                                                  child: Text(
-                                                    (r['gia'] ?? '').toString(),
-                                                    textAlign: TextAlign.center,
-                                                    style: const TextStyle(color: Colors.white70, fontSize: 12.5),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                        }),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : ListView.separated(
-                                padding: const EdgeInsets.all(12),
-                                itemCount: 7,
-                                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                                itemBuilder: (context, i) {
-                                  final d = DateTime(2026, 12, 7 + i);
-                                  final list = _stationsFor(d);
-                                  return InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        _date = d;
-                                        _station = list.first;
-                                        _currentRows = _buildFallbackRows(_date, _station);
-                                        _tab = 0;
-                                      });
-                                      _fetchFromXsmnMobi();
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF172F3A),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(color: Colors.white12),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  _thu(d),
-                                                  style: const TextStyle(
-                                                    color: Color(0xFFFFD54F),
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 15,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  list.join(' • '),
-                                                  style: const TextStyle(color: Colors.white),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const Icon(Icons.chevron_right, color: Colors.white54),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
+                        child: _tab == 0 ? _buildDoNgayTab(activeStation, stations) : _buildLichQuayTab(),
                       ),
                     ],
                   ),
                 ),
-                bottomNavigationBar: BottomNavigationBar(
-                  currentIndex: _tab,
-                  backgroundColor: const Color(0xFF122832),
-                  selectedItemColor: Colors.white,
-                  unselectedItemColor: Colors.white60,
-                  onTap: (idx) => setState(() => _tab = idx),
-                  items: const [
-                    BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Dò ngay'),
-                    BottomNavigationBarItem(icon: Icon(Icons.calendar_month), label: 'Lịch quay'),
-                  ],
+                bottomNavigationBar: SizedBox(
+                  height: 52,
+                  child: BottomNavigationBar(
+                    currentIndex: _tab,
+                    backgroundColor: const Color(0xFF122832),
+                    selectedItemColor: const Color(0xFFFFD54F),
+                    unselectedItemColor: Colors.white60,
+                    selectedFontSize: 11.5,
+                    unselectedFontSize: 11.5,
+                    iconSize: 20,
+                    onTap: (idx) => setState(() => _tab = idx),
+                    items: const [
+                      BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Dò ngay'),
+                      BottomNavigationBarItem(icon: Icon(Icons.calendar_month), label: 'Lịch quay'),
+                    ],
+                  ),
                 ),
               );
             }
