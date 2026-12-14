@@ -164,7 +164,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
   DateTime selectedDate = DateTime.now();
   late String selectedStation;
 
-  final List> resultRows = [];
+  final List resultRows = [];
 
   final Map<int, List<String>> weeklySchedule = {
     DateTime.monday: ['TP. HCM', 'Đồng Tháp', 'Cà Mau'],
@@ -176,7 +176,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
     DateTime.sunday: ['Tiền Giang', 'Kiên Giang', 'Đà Lạt'],
   };
 
-  List> lotteryResults = [];
+  List lotteryResults = [];
 
   @override
   void initState() {
@@ -383,15 +383,14 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
         .trim();
   }
 
-  List> _parseXsmnHtml(String htmlBody,
-      {bool requireDateMatch = true}) {
+  List _parseXsmnHtml(String htmlBody, {bool requireDateMatch = true}) {
     final doc = html_parser.parse(htmlBody);
     final tables = doc.querySelectorAll('table');
     final stationNorm = _normalizeStation(selectedStation);
     final List<String> dateKeys = _dateCandidates(selectedDate)
         .map((String e) => e.toLowerCase())
         .toList();
-    List> bestResult = [];
+    List bestResult = [];
 
     for (final table in tables) {
       final tableNorm = _normalizeStation(table.text);
@@ -405,7 +404,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
 
       if (requireDateMatch && !hasDate) continue;
 
-      final Map<String, List<String>> foundByPrize = {};
+      final Map foundByPrize = {};
       final rows = table.querySelectorAll('tr');
 
       int? stationColIndex;
@@ -444,13 +443,13 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
       }
 
       const ordered = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'ĐB'];
-      final List> candidate = [];
+      final List candidate = [];
       for (final g in ordered) {
         final list = foundByPrize[g];
         if (list != null && list.isNotEmpty) {
           candidate.add({
             'giai': g,
-            'so': list.join(' • '),
+            'so': (list as List<String>).join(' • '),
             'tien': _prizeMoney(g),
           });
         }
@@ -487,7 +486,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
     final stationParam = Uri.encodeComponent(selectedStation);
 
     try {
-      List> parsed = [];
+      List parsed = [];
 
       try {
         final respByDate = await http
@@ -524,14 +523,14 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
               final List<dynamic> rawList = decoded['rows'] as List<dynamic>;
               parsed = rawList
                   .whereType()
-                  .map((Map row) => <String, String>{
+                  .map((Map row) => {
                         'giai': '${row['giai'] ?? ''}',
                         'so': '${row['so'] ?? ''}',
                         'tien': _prizeMoney('${row['giai'] ?? ''}'),
                       })
-                  .where((Map<String, String> e) =>
-                      (e['giai'] ?? '').isNotEmpty &&
-                      (e['so'] ?? '').isNotEmpty)
+                  .where((Map e) =>
+                      '${e['giai'] ?? ''}'.isNotEmpty &&
+                      '${e['so'] ?? ''}'.isNotEmpty)
                   .toList();
             }
           }
