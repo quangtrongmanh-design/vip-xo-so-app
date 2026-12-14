@@ -45,6 +45,23 @@ jobs:
           cp /tmp/backup/upload-keystore.jks android/app/upload-keystore.jks
           cp /tmp/backup/key.properties android/key.properties
 
+          mkdir -p android/app/src/main/kotlin/com/vip/xoso
+          cat << 'EOF' > android/app/src/main/kotlin/com/vip/xoso/MainActivity.kt
+          package com.vip.xoso
+
+          import io.flutter.embedding.android.FlutterFragmentActivity
+
+          class MainActivity : FlutterFragmentActivity()
+          EOF
+
+          if [ -f "icon.png" ]; then
+            for d in android/app/src/main/res/mipmap-*; do
+              if [ -d "$d" ]; then
+                cp icon.png "$d/ic_launcher.png"
+              fi
+            done
+          fi
+
           python3 - << 'PYEOF'
           from pathlib import Path
           import re
