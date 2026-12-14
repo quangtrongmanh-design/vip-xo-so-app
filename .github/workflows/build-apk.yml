@@ -37,7 +37,16 @@ jobs:
           keyAlias=${{ secrets.KEY_ALIAS }}
           storeFile=app/upload-keystore.jks
           EOF
+    - name: Tạo MainActivity và cấu hình Android v2
+    run: |
+      mkdir -p android/app/src/main/kotlin/com/vip/xoso
+      cat << 'EOF' > android/app/src/main/kotlin/com/vip/xoso/MainActivity.kt
+      package com.vip.xoso
 
+      import io.flutter.embedding.android.FlutterActivity
+
+      class MainActivity : FlutterActivity()
+      EOF
       - name: Get dependencies
         run: flutter pub get
 
