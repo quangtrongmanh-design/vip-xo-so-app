@@ -578,7 +578,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
       statusNote = 'Không tải được dữ liệu trực tiếp: $e';
     });
   }
-  }
+  
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -1112,4 +1112,4 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
       ),
     );
   }
-}
+
