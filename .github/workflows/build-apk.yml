@@ -38,7 +38,7 @@ jobs:
           storeFile=app/upload-keystore.jks
           EOF
 
-      - name: Tao MainActivity va cau hinh Android v2
+      - name: Tao MainActivity va chuan hoa AndroidManifest v2
         run: |
           mkdir -p android/app/src/main/kotlin/com/vip/xoso
           cat << 'EOF' > android/app/src/main/kotlin/com/vip/xoso/MainActivity.kt
@@ -48,6 +48,24 @@ jobs:
 
           class MainActivity : FlutterActivity()
           EOF
+
+          python3 - << 'PYEOF'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          if manifest.exists():
+              txt = manifest.read_text(encoding="utf-8")
+              txt = re.sub(
+                  r'<meta-data\s+android:name="flutterEmbedding"\s+android:value="[^"]*"\s*/?>',
+                  '',
+                  txt,
+              )
+              meta_tag = '        <meta-data\n            android:name="flutterEmbedding"\n            android:value="2"/>\n'
+              if "</application>" in txt:
+                  txt = txt.replace("</application>", meta_tag + "    </application>", 1)
+              manifest.write_text(txt, encoding="utf-8")
+          PYEOF
 
       - name: Get dependencies
         run: flutter pub get
