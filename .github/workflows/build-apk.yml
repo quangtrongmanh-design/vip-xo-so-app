@@ -27,27 +27,23 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Khoi phuc Keystore tu Secrets
+      - name: Khoi phuc Keystore va chuan hoa Android v2
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-keystore.jks
+          mkdir -p /tmp/backup
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > /tmp/backup/upload-keystore.jks
 
-          cat << 'EOF' > android/key.properties
+          cat << 'EOF' > /tmp/backup/key.properties
           storePassword=${{ secrets.KEYSTORE_PASSWORD }}
           keyPassword=${{ secrets.KEY_PASSWORD }}
           keyAlias=${{ secrets.KEY_ALIAS }}
-          storeFile=app/upload-keystore.jks
+          storeFile=upload-keystore.jks
           EOF
 
-      - name: Tao MainActivity va chuan hoa AndroidManifest v2
-        run: |
-          mkdir -p android/app/src/main/kotlin/com/vip/xoso
-          cat << 'EOF' > android/app/src/main/kotlin/com/vip/xoso/MainActivity.kt
-          package com.vip.xoso
+          rm -rf android
+          flutter create --platforms=android --org com.vip.xoso --project-name vip_xo_so_app .
 
-          import io.flutter.embedding.android.FlutterActivity
-
-          class MainActivity : FlutterActivity()
-          EOF
+          cp /tmp/backup/upload-keystore.jks android/app/upload-keystore.jks
+          cp /tmp/backup/key.properties android/key.properties
 
           python3 - << 'PYEOF'
           from pathlib import Path
@@ -56,15 +52,71 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           if manifest.exists():
               txt = manifest.read_text(encoding="utf-8")
-              txt = re.sub(
-                  r'<meta-data\s+android:name="flutterEmbedding"\s+android:value="[^"]*"\s*/?>',
-                  '',
-                  txt,
-              )
-              meta_tag = '        <meta-data\n            android:name="flutterEmbedding"\n            android:value="2"/>\n'
-              if "</application>" in txt:
-                  txt = txt.replace("</application>", meta_tag + "    </application>", 1)
+              txt = re.sub(r'android:label="[^"]*"', 'android:label="Dò số"', txt, count=1)
+              if 'android.permission.INTERNET' not in txt:
+                  txt = txt.replace(
+                      "<application",
+                      '    <uses-permission android:name="android.permission.INTERNET"/>\n\n    <application',
+                      1,
+                  )
+              if 'com.google.android.gms.ads.APPLICATION_ID' not in txt:
+                  ad_meta = (
+                      '        <meta-data\n'
+                      '            android:name="com.google.android.gms.ads.APPLICATION_ID"\n'
+                      '            android:value="ca-app-pub-6728269995032831~6943942254"/>\n'
+                  )
+                  txt = txt.replace("</application>", ad_meta + "    </application>", 1)
               manifest.write_text(txt, encoding="utf-8")
+
+          gradle_path = Path("android/app/build.gradle")
+          if gradle_path.exists():
+              gradle_txt = """plugins {
+  id "com.android.application"
+  id "kotlin-android"
+  id "dev.flutter.flutter-gradle-plugin"
+}
+
+android {
+  namespace "com.vip.xoso"
+  compileSdkVersion flutter.compileSdkVersion
+
+  defaultConfig {
+      applicationId "com.vip.xoso"
+      minSdkVersion 24
+      targetSdkVersion flutter.targetSdkVersion
+      versionCode 8
+      versionName "6.3"
+  }
+
+  signingConfigs {
+      release {
+          def keystorePropertiesFile = rootProject.file("key.properties")
+          def keystoreProperties = new Properties()
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+              keyAlias keystoreProperties['keyAlias']
+              keyPassword keystoreProperties['keyPassword']
+              storeFile file(keystoreProperties['storeFile'])
+              storePassword keystoreProperties['storePassword']
+          }
+      }
+  }
+
+  buildTypes {
+      release {
+          def keystorePropertiesFile = rootProject.file("key.properties")
+          signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+          minifyEnabled false
+          shrinkResources false
+      }
+  }
+}
+
+flutter {
+  source '../..'
+}
+"""
+              gradle_path.write_text(gradle_txt, encoding="utf-8")
           PYEOF
 
       - name: Get dependencies
