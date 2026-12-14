@@ -1,33 +1,4 @@
-name: Build Android AAB & APK
-
-on:
-  push:
-    branches:
-      - main
-      - master
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'zulu'
-          java-version: '17'
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.27.1'
-          channel: 'stable'
-          cache: true
-
-      - name: Khoi phuc Keystore va chuan hoa Android v2
+- name: Khoi phuc Keystore va chuan hoa Android v2
         run: |
           mkdir -p /tmp/backup
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > /tmp/backup/upload-keystore.jks
@@ -73,6 +44,11 @@ jobs:
           if manifest.exists():
               txt = manifest.read_text(encoding="utf-8")
               txt = re.sub(r'android:label="[^"]*"', 'android:label="Dò số"', txt, count=1)
+              txt = re.sub(
+                  r'(android:name="com\.google\.android\.gms\.ads\.APPLICATION_ID"\s+android:value=")[^"]+(")',
+                  r'\g<1>ca-app-pub-6728269995032831~4488102310\g<2>',
+                  txt,
+              )
               if 'android.permission.INTERNET' not in txt:
                   txt = txt.replace(
                       "<application",
@@ -83,7 +59,7 @@ jobs:
                   ad_meta = (
                       '        <meta-data\n'
                       '            android:name="com.google.android.gms.ads.APPLICATION_ID"\n'
-                      '            android:value="ca-app-pub-6728269995032831~6943942254"/>\n'
+                      '            android:value="ca-app-pub-6728269995032831~4488102310"/>\n'
                   )
                   txt = txt.replace("</application>", ad_meta + "    </application>", 1)
               manifest.write_text(txt, encoding="utf-8")
@@ -147,23 +123,3 @@ jobs:
           """
               gradle_path.write_text(gradle_txt, encoding="utf-8")
           PYEOF
-
-      - name: Get dependencies
-        run: flutter pub get
-
-      - name: Build file AAB va APK phat hanh
-        run: |
-          flutter build appbundle --release
-          flutter build apk --release
-
-      - name: Tai file AAB ve
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-release-aab
-          path: build/app/outputs/bundle/release/app-release.aab
-
-      - name: Tai file APK ve
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
