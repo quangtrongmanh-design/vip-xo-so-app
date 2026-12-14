@@ -383,8 +383,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
         .trim();
   }
 
-  List _parseXsmnHtml(String htmlBody,
-      {bool requireDateMatch = true}) {
+  List _parseXsmnHtml(String htmlBody, {bool requireDateMatch = true}) {
     final doc = html_parser.parse(htmlBody);
     final tables = doc.querySelectorAll('table');
     final stationNorm = _normalizeStation(selectedStation);
@@ -393,89 +392,89 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
         .toList();
     var bestResult = [];
 
-  for (final table in tables) {
-    final tableNorm = _normalizeStation(table.text);
-    final hasStation = tableNorm.contains(stationNorm);
-    if (!hasStation) continue;
+    for (final table in tables) {
+      final tableNorm = _normalizeStation(table.text);
+      final hasStation = tableNorm.contains(stationNorm);
+      if (!hasStation) continue;
 
-    final parentText = (table.parent?.text ?? '').toLowerCase();
-    final grandParentText = (table.parent?.parent?.text ?? '').toLowerCase();
-    final combinedContext = '$tableNorm $parentText $grandParentText';
-    final hasDate = dateKeys.any((String dk) => combinedContext.contains(dk));
+      final parentText = (table.parent?.text ?? '').toLowerCase();
+      final grandParentText = (table.parent?.parent?.text ?? '').toLowerCase();
+      final combinedContext = '$tableNorm $parentText $grandParentText';
+      final hasDate = dateKeys.any((String dk) => combinedContext.contains(dk));
 
-    if (requireDateMatch && !hasDate) continue;
+      if (requireDateMatch && !hasDate) continue;
 
-    final foundByPrize = {};
-    final rows = table.querySelectorAll('tr');
+      final foundByPrize = {};
+      final rows = table.querySelectorAll('tr');
 
-    int? stationColIndex;
-    for (final tr in rows) {
-      final headerCells = tr.querySelectorAll('th, td');
-      for (int i = 0; i < headerCells.length; i++) {
-        final hNorm = _normalizeStation(headerCells[i].text);
-        if (hNorm.contains(stationNorm)) {
-          stationColIndex = i;
-          break;
-        }
-      }
-      if (stationColIndex != null) break;
-    }
-
-    for (final tr in rows) {
-      final cells = tr.querySelectorAll('th, td');
-      if (cells.isEmpty) continue;
-
-      final prize = _detectPrize(cells.first.text);
-      if (prize == null) continue;
-
-      final List<String> nums = [];
-      if (stationColIndex != null && stationColIndex < cells.length) {
-        nums.addAll(_extractNumbersForPrize(cells[stationColIndex], prize));
-      } else if (cells.length == 2) {
-        nums.addAll(_extractNumbersForPrize(cells[1], prize));
-      }
-
-      if (nums.isNotEmpty) {
-        final currentList = [];
-        final existing = foundByPrize[prize];
-        if (existing is List) {
-          for (final v in existing) {
-            currentList.add(v.toString());
+      int? stationColIndex;
+      for (final tr in rows) {
+        final headerCells = tr.querySelectorAll('th, td');
+        for (int i = 0; i < headerCells.length; i++) {
+          final hNorm = _normalizeStation(headerCells[i].text);
+          if (hNorm.contains(stationNorm)) {
+            stationColIndex = i;
+            break;
           }
         }
-        currentList.addAll(nums);
-        foundByPrize[prize] = currentList;
+        if (stationColIndex != null) break;
       }
-    }
 
-    const ordered = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'ĐB'];
-    final candidate = [];
-    for (final g in ordered) {
-      final list = foundByPrize[g];
-      if (list is List && list.isNotEmpty) {
-        final items = [];
-        for (final v in list) {
-          items.add(v.toString());
+      for (final tr in rows) {
+        final cells = tr.querySelectorAll('th, td');
+        if (cells.isEmpty) continue;
+
+        final prize = _detectPrize(cells.first.text);
+        if (prize == null) continue;
+
+        final List<String> nums = [];
+        if (stationColIndex != null && stationColIndex < cells.length) {
+          nums.addAll(_extractNumbersForPrize(cells[stationColIndex], prize));
+        } else if (cells.length == 2) {
+          nums.addAll(_extractNumbersForPrize(cells[1], prize));
         }
-        candidate.add({
-          'giai': g,
-          'so': items.join(' • '),
-          'tien': _prizeMoney(g),
-        });
+
+        if (nums.isNotEmpty) {
+          final currentList = [];
+          final existing = foundByPrize[prize];
+          if (existing is List) {
+            for (final v in existing) {
+              currentList.add(v.toString());
+            }
+          }
+          currentList.addAll(nums);
+          foundByPrize[prize] = currentList;
+        }
+      }
+
+      const ordered = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'ĐB'];
+      final candidate = [];
+      for (final g in ordered) {
+        final list = foundByPrize[g];
+        if (list is List && list.isNotEmpty) {
+          final items = [];
+          for (final v in list) {
+            items.add(v.toString());
+          }
+          candidate.add({
+            'giai': g,
+            'so': items.join(' • '),
+            'tien': _prizeMoney(g),
+          });
+        }
+      }
+
+      if (candidate.length >= 8) {
+        if (candidate.length == 9) return candidate;
+        if (candidate.length > bestResult.length) {
+          bestResult = candidate;
+        }
       }
     }
 
-    if (candidate.length >= 8) {
-      if (candidate.length == 9) return candidate;
-      if (candidate.length > bestResult.length) {
-        bestResult = candidate;
-      }
-    }
+    return bestResult;
   }
 
-  return bestResult;
-  }
-}
   Future<void> _fetchLotteryResults() async {
     setState(() {
       hasSearched = true;
@@ -497,88 +496,89 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
     final stationParam = Uri.encodeComponent(selectedStation);
 
     try {
-    var parsed = [];
+      var parsed = [];
 
-    try {
-      final respByDate = await http
-          .get(Uri.parse(dateUrl), headers: headers)
-          .timeout(const Duration(seconds: 10));
-      if (respByDate.statusCode == 200) {
-        parsed = _parseXsmnHtml(respByDate.body, requireDateMatch: false);
-      }
-    } catch (_) {}
-
-    if (parsed.length < 9) {
-      final respMain = await http
-          .get(Uri.parse(mainUrl), headers: headers)
-          .timeout(const Duration(seconds: 12));
-      if (respMain.statusCode == 200) {
-        final fromMain = _parseXsmnHtml(respMain.body, requireDateMatch: true);
-        if (fromMain.length > parsed.length) {
-          parsed = fromMain;
-        }
-      }
-    }
-
-    if (parsed.isEmpty) {
       try {
-        final uri = Uri.parse(
-            'https://xosodaiphat.com/xsmn.html?date=$dateParam&station=$stationParam');
-        final response = await http
-            .get(uri, headers: headers)
-            .timeout(const Duration(seconds: 12));
-        if (response.statusCode == 200 &&
-            response.body.trim().startsWith('{')) {
-          final decoded = jsonDecode(response.body);
-          if (decoded is Map && decoded['rows'] is List) {
-            final jsonRows = [];
-            for (final item in (decoded['rows'] as List)) {
-              if (item is Map) {
-                final giai = '${item['giai'] ?? ''}';
-                final so = '${item['so'] ?? ''}';
-                if (giai.isNotEmpty && so.isNotEmpty) {
-                  jsonRows.add({
-                    'giai': giai,
-                    'so': so,
-                    'tien': _prizeMoney(giai),
-                  });
-                }
-              }
-            }
-            if (jsonRows.isNotEmpty) {
-              parsed = jsonRows;
-            }
-          }
+        final respByDate = await http
+            .get(Uri.parse(dateUrl), headers: headers)
+            .timeout(const Duration(seconds: 10));
+        if (respByDate.statusCode == 200) {
+          parsed = _parseXsmnHtml(respByDate.body, requireDateMatch: false);
         }
       } catch (_) {}
-    }
 
-    if (parsed.isEmpty) {
+      if (parsed.length < 9) {
+        final respMain = await http
+            .get(Uri.parse(mainUrl), headers: headers)
+            .timeout(const Duration(seconds: 12));
+        if (respMain.statusCode == 200) {
+          final fromMain = _parseXsmnHtml(respMain.body, requireDateMatch: true);
+          if (fromMain.length > parsed.length) {
+            parsed = fromMain;
+          }
+        }
+      }
+
+      if (parsed.isEmpty) {
+        try {
+          final uri = Uri.parse(
+              'https://xosodaiphat.com/xsmn.html?date=$dateParam&station=$stationParam');
+          final response = await http
+              .get(uri, headers: headers)
+              .timeout(const Duration(seconds: 12));
+          if (response.statusCode == 200 &&
+              response.body.trim().startsWith('{')) {
+            final decoded = jsonDecode(response.body);
+            if (decoded is Map && decoded['rows'] is List) {
+              final jsonRows = [];
+              for (final item in (decoded['rows'] as List)) {
+                if (item is Map) {
+                  final giai = '${item['giai'] ?? ''}';
+                  final so = '${item['so'] ?? ''}';
+                  if (giai.isNotEmpty && so.isNotEmpty) {
+                    jsonRows.add({
+                      'giai': giai,
+                      'so': so,
+                      'tien': _prizeMoney(giai),
+                    });
+                  }
+                }
+              }
+              if (jsonRows.isNotEmpty) {
+                parsed = jsonRows;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (parsed.isEmpty) {
+        setState(() {
+          isLoading = false;
+          lotteryResults = [];
+          statusNote =
+              'Chưa có kết quả cho đài $selectedStation ngày ${_formatDateDisplay(selectedDate)} (${_weekdayLabel(selectedDate)}) trên trang nguồn.';
+        });
+        return;
+      }
+
+      setState(() {
+        lotteryResults = parsed;
+        isLoading = false;
+        statusNote = parsed.length == 9
+            ? 'Đã trích xuất đủ 9/9 giải từ xosodaiphat.com'
+            : 'Đã trích xuất ${parsed.length}/9 giải từ xosodaiphat.com';
+      });
+    } catch (e) {
       setState(() {
         isLoading = false;
+        errorMessage = 'Lỗi lấy kết quả: $e';
         lotteryResults = [];
-        statusNote =
-            'Chưa có kết quả cho đài $selectedStation ngày ${_formatDateDisplay(selectedDate)} (${_weekdayLabel(selectedDate)}) trên trang nguồn.';
+        statusNote = 'Không tải được dữ liệu trực tiếp: $e';
       });
-      return;
     }
-
-    setState(() {
-      lotteryResults = parsed;
-      isLoading = false;
-      statusNote = parsed.length == 9
-          ? 'Đã trích xuất đủ 9/9 giải từ xosodaiphat.com'
-          : 'Đã trích xuất ${parsed.length}/9 giải từ xosodaiphat.com';
-    });
-  } catch (e) {
-    setState(() {
-      isLoading = false;
-      errorMessage = 'Lỗi lấy kết quả: $e';
-      lotteryResults = [];
-      statusNote = 'Không tải được dữ liệu trực tiếp: $e';
-    });
   }
-  
+
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -1112,4 +1112,4 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
       ),
     );
   }
-
+}
