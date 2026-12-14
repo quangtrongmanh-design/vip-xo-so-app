@@ -474,6 +474,8 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
   }
 
   return bestResult;
+  }
+}
   Future<void> _fetchLotteryResults() async {
     setState(() {
       hasSearched = true;
@@ -575,6 +577,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
       lotteryResults = [];
       statusNote = 'Không tải được dữ liệu trực tiếp: $e';
     });
+  }
   }
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
