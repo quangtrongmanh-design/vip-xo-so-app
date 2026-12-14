@@ -520,23 +520,24 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
               response.body.trim().startsWith('{')) {
             final decoded = jsonDecode(response.body);
             if (decoded is Map && decoded['rows'] is List) {
-              final List<dynamic> rawList = decoded['rows'] as List<dynamic>;
-              parsed = rawList
-                  .whereType()
-                  .map((Map row) => {
-                        'giai': '${row['giai'] ?? ''}',
-                        'so': '${row['so'] ?? ''}',
-                        'tien': _prizeMoney('${row['giai'] ?? ''}'),
-                      })
-                  .where((Map e) =>
-                      '${e['giai'] ?? ''}'.isNotEmpty &&
-                      '${e['so'] ?? ''}'.isNotEmpty)
-                  .toList();
+              final List jsonRows = [];
+              for (final item in (decoded['rows'] as List)) {
+                if (item is Map) {
+                  final giai = '${item['giai'] ?? ''}';
+                  final so = '${item['so'] ?? ''}';
+                  if (giai.isNotEmpty && so.isNotEmpty) {
+                    jsonRows.add({
+                      'giai': giai,
+                      'so': so,
+                      'tien': _prizeMoney(giai),
+                    });
+                  }
+                }
+              }
+              if (jsonRows.isNotEmpty) {
+                parsed = jsonRows;
+              }
             }
-          }
-        } catch (_) {}
-      }
-
       if (parsed.isEmpty) {
         setState(() {
           isLoading = false;
