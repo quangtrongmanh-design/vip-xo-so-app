@@ -3,17 +3,43 @@ plugins {
     id "kotlin-android"
     id "dev.flutter.flutter-gradle-plugin"
 }
+
 android {
     namespace "com.vip.xoso"
     compileSdkVersion flutter.compileSdkVersion
+
     defaultConfig {
         applicationId "com.vip.xoso"
         minSdkVersion 24
         targetSdkVersion flutter.targetSdkVersion
-        versionCode 2
+        versionCode 8
         versionName "6.3"
     }
+
+    signingConfigs {
+        release {
+            def keystorePropertiesFile = rootProject.file("key.properties")
+            def keystoreProperties = new Properties()
+            if (keystorePropertiesFile.exists()) {
+                keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            def keystorePropertiesFile = rootProject.file("key.properties")
+            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
 }
+
 flutter {
     source '../..'
 }
