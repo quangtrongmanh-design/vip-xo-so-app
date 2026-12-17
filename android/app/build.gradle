@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace "com.vip.xoso"
-    compileSdkVersion flutter.compileSdkVersion
+    compileSdkVersion 36
 
     defaultConfig {
         applicationId "com.vip.xoso"
         minSdkVersion 24
-        targetSdkVersion flutter.targetSdkVersion
+        targetSdkVersion 36
         versionCode 8
         versionName "6.3"
     }
