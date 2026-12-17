@@ -132,12 +132,12 @@ jobs:
               }
 
               defaultConfig {
-            applicationId "com.vip.xoso"
-            minSdkVersion 24
-            targetSdkVersion 36
-            versionCode 9
-            versionName "6.4"
-        }
+                  applicationId "com.vip.xoso"
+                  minSdkVersion 24
+                  targetSdkVersion 36
+                  versionCode 9
+                  versionName "6.4"
+              }
 
               signingConfigs {
                   release {
@@ -162,7 +162,6 @@ jobs:
                   }
               }
           }
-
           flutter {
               source '../..'
           }
