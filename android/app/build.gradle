@@ -11,9 +11,10 @@ android {
     defaultConfig {
         applicationId "com.vip.xoso"
         minSdkVersion 24
+        compileSdkVersion 36
         targetSdkVersion 36
-        versionCode 8
-        versionName "6.3"
+        versionCode 9
+        versionName "6.4"
     }
 
     signingConfigs {
