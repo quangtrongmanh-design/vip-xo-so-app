@@ -700,7 +700,7 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                             ),
                           ),
                           Text(
-                            'v5.8 Pro • Lịch chuẩn XSMN',
+                            'v6.5 • Lịch chuẩn XSMN',
                             style:
                                 TextStyle(color: Colors.white60, fontSize: 9.5),
                           ),
@@ -708,24 +708,33 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                       ),
                     ],
                   ),
-                  Row(
-                    children: [
-                      GestureDetector(
-                        onTap: isLoading ? null : _fetchLotteryResults,
-                        child: const Icon(Icons.refresh,
-                            color: Colors.white70, size: 18),
+                  ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFFFFF59D),
+                        Color(0xFFFFD54F),
+                        Color(0xFFFFA000),
+                        Color(0xFFFFE082),
+                      ],
+                    ).createShader(bounds),
+                    child: const Text(
+                      'VIP NPT',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                        shadows: [
+                          Shadow(
+                            color: Color(0x99000000),
+                            offset: Offset(0, 1.5),
+                            blurRadius: 3,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 14),
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            currentIndex = 1;
-                          });
-                        },
-                        child: const Icon(Icons.settings,
-                            color: Colors.white70, size: 18),
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -979,48 +988,38 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
                               color: isSpecial
-                                  ? Colors.redAccent
+                                  ? Colors.amber
                                   : Colors.white12,
                             ),
                           ),
                           child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              SizedBox(
-                                width: 34,
-                                child: Text(
-                                  '${item['giai']}',
-                                  style: TextStyle(
-                                    color: isSpecial
-                                        ? const Color(0xFFFFD700)
-                                        : Colors.tealAccent,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                  ),
+                              Text(
+                                '${item['giai'] ?? ''}',
+                                style: TextStyle(
+                                  color: isSpecial
+                                      ? Colors.amber
+                                      : Colors.white70,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                               Expanded(
                                 child: Text(
-                                  '${item['so']}',
+                                  '${item['so'] ?? ''}',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     color: isSpecial
-                                        ? const Color(0xFFFFD700)
+                                        ? Colors.amberAccent
                                         : Colors.white,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: isSpecial ? 15 : 13,
                                   ),
                                 ),
                               ),
-                              SizedBox(
-                                width: 48,
-                                child: Text(
-                                  '${item['tien']}',
-                                  textAlign: TextAlign.right,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 11,
-                                  ),
-                                ),
+                              Text(
+                                '${item['tien'] ?? ''}',
+                                style: const TextStyle(
+                                    color: Colors.white60, fontSize: 11),
                               ),
                             ],
                           ),
@@ -1033,26 +1032,16 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
   }
 
   Widget _buildScheduleTab() {
-    final days = [
-      DateTime.monday,
-      DateTime.tuesday,
-      DateTime.wednesday,
-      DateTime.thursday,
-      DateTime.friday,
-      DateTime.saturday,
-      DateTime.sunday,
-    ];
-
+    final entries = weeklySchedule.entries.toList();
     return ListView.builder(
       padding: const EdgeInsets.all(10),
-      itemCount: days.length,
+      itemCount: entries.length,
       itemBuilder: (context, index) {
-        final weekday = days[index];
-        final stations = weeklySchedule[weekday] ?? [];
-        final sampleDate = DateTime(2026, 12, 7 + index);
+        final entry = entries[index];
+        final dayLabel = _weekdayLabel(DateTime(2026, 12, 21 + index));
         return Container(
           margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
             color: const Color(0xFF13323B),
             borderRadius: BorderRadius.circular(7),
@@ -1061,20 +1050,19 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
           child: Row(
             children: [
               SizedBox(
-                width: 72,
+                width: 76,
                 child: Text(
-                  _weekdayLabel(sampleDate),
+                  dayLabel,
                   style: const TextStyle(
                     color: Color(0xFFFFD700),
                     fontWeight: FontWeight.bold,
-                    fontSize: 12.5,
                   ),
                 ),
               ),
               Expanded(
                 child: Text(
-                  stations.join(' • '),
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  entry.value.join(' • '),
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             ],
@@ -1092,20 +1080,21 @@ class _XoSoHomePageState extends State<XoSoHomePage> {
           currentIndex = index;
         });
       },
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
             icon,
             size: 18,
             color: active ? const Color(0xFFFFD700) : Colors.white60,
           ),
-          const SizedBox(width: 5),
+          const SizedBox(height: 2),
           Text(
             label,
             style: TextStyle(
+              fontSize: 10.5,
               color: active ? const Color(0xFFFFD700) : Colors.white60,
               fontWeight: active ? FontWeight.bold : FontWeight.normal,
-              fontSize: 12,
             ),
           ),
         ],
