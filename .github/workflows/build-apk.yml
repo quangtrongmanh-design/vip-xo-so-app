@@ -39,11 +39,35 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
+          # Sao luu proguard-rules.pro neu da co trong repo
+          if [ -f "android/app/proguard-rules.pro" ]; then
+            cp android/app/proguard-rules.pro /tmp/backup/proguard-rules.pro
+          fi
+
           rm -rf android
           flutter create --platforms=android --org com.vip.xoso --project-name vip_xo_so_app .
 
           cp /tmp/backup/upload-keystore.jks android/app/upload-keystore.jks
           cp /tmp/backup/key.properties android/key.properties
+
+          # Khoi phuc hoac tao moi proguard-rules.pro cho Flutter va AdMob
+          if [ -f "/tmp/backup/proguard-rules.pro" ]; then
+            cp /tmp/backup/proguard-rules.pro android/app/proguard-rules.pro
+          else
+            cat << 'EOF' > android/app/proguard-rules.pro
+          # Flutter
+          -keep class io.flutter.app.** { *; }
+          -keep class io.flutter.plugin.** { *; }
+          -keep class io.flutter.util.** { *; }
+          -keep class io.flutter.view.** { *; }
+          -keep class io.flutter.** { *; }
+          -keep class io.flutter.plugins.** { *; }
+
+          # Google Mobile Ads (AdMob)
+          -keep class com.google.android.gms.ads.** { *; }
+          -keep class com.google.ads.** { *; }
+          EOF
+          fi
 
           mkdir -p android/app/src/main/kotlin/com/vip/xoso
           cat << 'EOF' > android/app/src/main/kotlin/com/vip/xoso/MainActivity.kt
@@ -135,8 +159,8 @@ jobs:
                   applicationId "com.vip.xoso"
                   minSdkVersion 24
                   targetSdkVersion 36
-                  versionCode 9
-                  versionName "6.4"
+                  versionCode 10
+                  versionName "6.5"
               }
 
               signingConfigs {
@@ -157,8 +181,9 @@ jobs:
                   release {
                       def keystorePropertiesFile = rootProject.file("key.properties")
                       signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
-                      minifyEnabled false
+                      minifyEnabled true
                       shrinkResources false
+                      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
                   }
               }
           }
@@ -188,3 +213,11 @@ jobs:
         with:
           name: app-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Tai file mapping R8 ve
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r8-mapping
+          path: build/app/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore
