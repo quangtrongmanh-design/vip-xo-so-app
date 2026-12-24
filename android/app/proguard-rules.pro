@@ -6,6 +6,11 @@
 -keep class io.flutter.** { *; }
 -keep class io.flutter.plugins.** { *; }
 
+# Play Core (Flutter deferred components / splitinstall)
+-dontwarn com.google.android.play.core.splitcompat.**
+-dontwarn com.google.android.play.core.splitinstall.**
+-dontwarn com.google.android.play.core.tasks.**
+
 # Google Mobile Ads (AdMob)
 -keep class com.google.android.gms.ads.** { *; }
 -keep class com.google.ads.** { *; }
